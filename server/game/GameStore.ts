@@ -18,6 +18,12 @@ const SCORING_AUTO_CONTINUE_MS = 15_000
 const SCORING_HELD_FALLBACK_MS = 180_000
 /** A person who does not cut the pack: cut for them after this long. */
 const CUT_HUMAN_FALLBACK_MS = 40_000
+/**
+ * Someone away from the table (other tab, lost connection): the bot holding
+ * their seat lets them come back and play, and only acts this long after
+ * their turn began.
+ */
+const AWAY_TURN_MS = 20_000
 
 type BotDelayKind = 'cut' | 'bid' | 'playLead' | 'playFollow' | 'king' | 'scoring' | 'trickPause' | 'chienReveal' | 'openingLead'
 
@@ -92,6 +98,12 @@ function humanAtSeat(state: GameState, seat: number): boolean {
 function findSeatByUserId(state: GameState, userId: string): number | null {
   const seat = state.seats.find(s => s.userId === userId)
   return seat?.seatId ?? null
+}
+
+/** What identifies the current turn: it changes with every card, bid or call. */
+function turnKey(state: GameState): string {
+  const actor = state.playerCount === 5 && state.bid && !state.calledKing ? `king${state.bid.seat}` : String(state.currentSeat)
+  return [state.dealIndex, state.phase, actor, state.bidSpoken?.length ?? 0, state.playedTricks?.length ?? 0, state.trick.length].join(':')
 }
 
 function humanAtTable(state: GameState): boolean {
@@ -220,6 +232,10 @@ class GameStore {
     }
 
     room.state = result.state
+    if (intent.type === 'leave') {
+      // Gone for good: the bot plays at its own pace from now on.
+      room.awayUsers?.delete(actor.userId)
+    }
     console.log(`[tarot] ${code} intent ${intent.type} ok → phase=${result.state.phase} v=${result.state.version}`)
     if (this.onGameEvents && result.events.length) {
       try {
@@ -270,6 +286,7 @@ class GameStore {
           : current
       )
       room.state = { ...room.state, seats: nextSeats, version: room.state.version + 1 }
+      ;(room.awayUsers ??= new Set()).add(userId)
       this.afterStateUpdate(code)
       this.scheduleIfBotTurn(code)
     }, DISCONNECT_GRACE_MS)
@@ -290,6 +307,7 @@ class GameStore {
 
     this.clearDisconnectTimer(room, userId)
     this.clearBotTimer(room)
+    room.awayUsers?.delete(userId)
 
     const seats = room.state.seats.map((current, index) =>
       index === seat
@@ -317,6 +335,10 @@ class GameStore {
     const delayMs = delayKind
       ? randomDelayMs(delayKind)
       : botDelayForState(state)
+    const key = turnKey(state)
+    if (room.turn?.key !== key) {
+      room.turn = { key, startedAt: Date.now() }
+    }
 
     // Scoring: bots-only tables move on after a short pause; with people at the
     // table, a countdown is shown and the next deal starts by itself unless
@@ -406,7 +428,7 @@ class GameStore {
         } catch (error) {
           console.error(`Bot king call failed for table ${code}:`, error)
         }
-      }, delayMs)
+      }, this.pacedDelay(room, takerSeat, delayMs))
       return
     }
 
@@ -427,7 +449,7 @@ class GameStore {
           if (intent) {
             this.applyIntent(code, intent, { userId: seatInfo.userId, seat: takerSeat })
           }
-        }, randomDelayMs('king'))
+        }, this.pacedDelay(room, takerSeat, randomDelayMs('king')))
         return
       }
     }
@@ -479,7 +501,16 @@ class GameStore {
       } catch (error) {
         console.error(`Bot turn failed for table ${code}:`, error)
       }
-    }, delayMs)
+    }, this.pacedDelay(room, seat, delayMs))
+  }
+
+  /** A bot standing in for someone away waits for them until AWAY_TURN_MS into the turn. */
+  private pacedDelay(room: Room, seat: number, delayMs: number): number {
+    const userId = room.state.seats[seat]?.userId
+    if (!userId || !room.awayUsers?.has(userId) || !room.turn) {
+      return delayMs
+    }
+    return Math.max(delayMs, room.turn.startedAt + AWAY_TURN_MS - Date.now())
   }
 
   private clearBotTimer(room: Room): void {

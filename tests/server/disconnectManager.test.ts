@@ -85,4 +85,43 @@ describe('DisconnectManager', () => {
       controlledBy: 'human'
     })
   })
+
+  it('lets someone away come back: their bot waits 20 s into the turn before playing', () => {
+    const { code } = gameStore.createTable({
+      hostUserId: HOST_ID,
+      hostName: 'Alice',
+      playerCount: 4,
+      endMode: 'threshold',
+      endValue: 1000,
+      deckId: 'deck-test'
+    })
+    for (let i = 0; i < 3; i++) {
+      gameStore.applyIntent(code, { type: 'addBot' }, { userId: HOST_ID })
+    }
+    expect(gameStore.applyIntent(code, { type: 'start' }, { userId: HOST_ID }).ok).toBe(true)
+
+    const myBidTurn = () => {
+      const state = gameStore.get(code)!
+      return state.phase === 'Bidding' && state.currentSeat === 0
+    }
+    for (let i = 0; i < 400 && !myBidTurn(); i++) {
+      vi.advanceTimersByTime(500)
+    }
+    expect(myBidTurn()).toBe(true)
+    const before = gameStore.get(code)!
+    const stillMyTurn = () => {
+      const state = gameStore.get(code)!
+      return myBidTurn() && state.dealIndex === before.dealIndex && state.bidSpoken.length === before.bidSpoken.length
+    }
+
+    // Tab in the background: after the grace period a bot holds the seat...
+    onDisconnect(code, HOST_ID)
+    vi.advanceTimersByTime(8_000)
+    expect(gameStore.get(code)!.seats[0]?.controlledBy).toBe('bot')
+    // ...but does not bid at bot speed: the turn is still mine after 18 s.
+    vi.advanceTimersByTime(10_000)
+    expect(stillMyTurn()).toBe(true)
+    vi.advanceTimersByTime(3_000)
+    expect(stillMyTurn()).toBe(false)
+  })
 })

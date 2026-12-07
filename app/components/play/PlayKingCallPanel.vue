@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { CardId } from '~~/shared/tarot'
-import { callableCards } from '~~/shared/tarot'
+import { callableCards, sortHand } from '~~/shared/tarot'
 
 const props = defineProps<{
   hand: CardId[]
@@ -9,6 +9,8 @@ const props = defineProps<{
 
 /* Kings, plus queens with the 4 kings, etc. (FFT). */
 const options = computed(() => callableCards(props.hand))
+/* The hand stays in sight: the call depends on what you hold in each suit. */
+const sorted = computed(() => sortHand(props.hand))
 
 const emit = defineEmits<{
   call: [king: CardId]
@@ -46,6 +48,31 @@ function label(card: CardId) {
         </span>
         <span class="text-xs text-white/70 group-hover:text-white">{{ label(king) }}</span>
       </button>
+    </div>
+
+    <div
+      v-if="sorted.length"
+      class="mt-4 border-t border-white/10 pt-3 short:mt-2 short:pt-2"
+    >
+      <p class="mb-2 text-center text-xs font-semibold tracking-wide text-white/50 uppercase">
+        Votre jeu
+      </p>
+      <ul
+        class="flex flex-wrap justify-center gap-y-1.5 pl-4"
+        aria-label="Votre jeu"
+      >
+        <li
+          v-for="card in sorted"
+          :key="card"
+          class="-ml-4"
+        >
+          <PlayDeckCard
+            :card-id="card"
+            :face-url="faceUrlFor(card)"
+            size="xs"
+          />
+        </li>
+      </ul>
     </div>
   </PlayPanel>
 </template>

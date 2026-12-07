@@ -88,15 +88,17 @@ describe('seat reclaim', () => {
     expect(gameStore.get(code)!.currentSeat).toBe(0)
 
     onDisconnect(code, HOST_ID)
-    const beforeBidCount = gameStore.get(code)!.bidSpoken.length
+    const dealer = gameStore.get(code)!.dealerSeat
 
     vi.advanceTimersByTime(8_000)
     expect(gameStore.get(code)!.seats[0]?.controlledBy).toBe('bot')
 
-    vi.advanceTimersByTime(2_500)
+    // The bot holding the seat leaves the player 20 s from the start of the turn.
+    vi.advanceTimersByTime(12_500)
 
-    expect(gameStore.get(code)!.bidSpoken.length).toBeGreaterThan(beforeBidCount)
-    expect(gameStore.get(code)!.bidSpoken.some(entry => entry.seat === 0)).toBe(true)
+    const after = gameStore.get(code)!
+    // It spoke for seat 0 (or everybody passed and the cards were dealt again).
+    expect(after.bidSpoken.some(entry => entry.seat === 0) || after.dealerSeat !== dealer).toBe(true)
   })
 
   it('cancels pending bot timer when human reclaims after bot takeover', () => {
