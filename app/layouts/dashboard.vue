@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import type { NavigationMenuItem } from '@nuxt/ui'
 import { deckTypeLabels } from '~/utils/deckLabels'
+import { isAdminEmail } from '~~/shared/utils/admin'
 
 const route = useRoute()
+const { user } = useUserSession()
 const open = shallowRef(false)
 const { data: decks } = useDecks()
 
@@ -30,7 +32,17 @@ const mainLinks = computed<NavigationMenuItem[]>(() => [{
   onSelect: () => {
     open.value = false
   }
-}])
+}, ...(isAdminEmail(user.value?.email)
+  ? [{
+      label: 'Administration',
+      icon: 'i-lucide-shield-check',
+      to: '/admin',
+      active: route.path.startsWith('/admin'),
+      onSelect: () => {
+        open.value = false
+      }
+    }]
+  : [])])
 
 const deckLinks = computed<NavigationMenuItem[]>(() => (decks.value ?? []).slice(0, 8).map(deck => ({
   label: deck.title,

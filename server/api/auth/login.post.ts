@@ -59,6 +59,7 @@ export default defineEventHandler(async (event) => {
 
   await setUserSession(event, {
     user: buildSessionUser(user),
+    loginMethod: 'password',
     loggedInAt: Date.now()
   })
 

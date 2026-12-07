@@ -88,6 +88,7 @@ export default defineEventHandler((event) => {
           providerAccessToken: tokens.access_token,
           providerRefreshToken: tokens.refresh_token
         },
+        loginMethod: 'google',
         loggedInAt: Date.now()
       })
 

@@ -173,6 +173,11 @@ class GameStore {
     return this.rooms.get(code)
   }
 
+  /** Every table held in memory (read only: for the admin area). */
+  listRooms(): Array<{ code: string, room: Room }> {
+    return [...this.rooms.entries()].map(([code, room]) => ({ code, room }))
+  }
+
   setPeer(code: string, userId: string, peer: PeerHandle): void {
     const room = this.rooms.get(code)
     if (!room) {

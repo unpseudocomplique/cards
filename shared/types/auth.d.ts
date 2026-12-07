@@ -8,6 +8,11 @@ declare module '#auth-utils' {
     locale: string
   }
 
+  interface UserSession {
+    /** How this session was opened ('google' proves the email; see server/utils/admin.ts). */
+    loginMethod?: 'google' | 'password'
+  }
+
   interface SecureSessionData {
     providerAccessToken?: string
     providerRefreshToken?: string
