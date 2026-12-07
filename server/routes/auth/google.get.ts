@@ -1,10 +1,10 @@
-import type { H3Event } from 'h3'
+import { createError, defineEventHandler, deleteCookie, getCookie, sendRedirect } from 'nuxt/server'
 import { and, eq, or } from 'drizzle-orm'
 import { buildSessionUser, normalizeEmail, sanitizeInternalRedirect } from '~~/server/utils/auth'
 import { db, users } from '~~/server/utils/db'
 
-function resolveGoogleRedirectURL(event: H3Event) {
-  const config = useRuntimeConfig(event)
+function resolveGoogleRedirectURL() {
+  const config = useRuntimeConfig()
   const configured = String(config.oauth.google.redirectURL || '').trim()
   if (configured) {
     return configured
@@ -15,7 +15,7 @@ function resolveGoogleRedirectURL(event: H3Event) {
 }
 
 export default defineEventHandler((event) => {
-  const redirectURL = resolveGoogleRedirectURL(event)
+  const redirectURL = resolveGoogleRedirectURL()
 
   return defineOAuthGoogleEventHandler({
     config: {

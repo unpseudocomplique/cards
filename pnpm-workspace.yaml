@@ -7,3 +7,6 @@ ignoredBuiltDependencies:
 
 onlyBuiltDependencies:
   - sharp
+
+# Scripts "VAR=x cmd" (build) compatibles Windows sans cross-env
+shellEmulator: true

@@ -52,7 +52,7 @@ async function login(email, password) {
   const res = await req('/api/auth/login', { method: 'POST', body: { email, password } })
   const setCookie = res.headers.getSetCookie?.() ?? []
   const raw = setCookie.join('; ') || res.headers.get('set-cookie') || ''
-  const match = raw.match(/nuxt-session=[^;]+/)
+  const match = raw.match(/nuxt-auth-session=[^;]+/)
   if (!match) {
     throw new Error('No session cookie from login')
   }
@@ -73,7 +73,7 @@ async function register(email, password, username) {
   }
   const setCookie = res.headers.getSetCookie?.() ?? []
   const raw = setCookie.join('; ') || res.headers.get('set-cookie') || ''
-  const match = raw.match(/nuxt-session=[^;]+/)
+  const match = raw.match(/nuxt-auth-session=[^;]+/)
   if (match) {
     cookieJar = match[0]
   }
@@ -302,15 +302,15 @@ async function main() {
     fail('Public API after bots', e.message)
   }
 
-  // 9. Start → Bidding with 18 cards
+  // 9. Start → the pack waits to be cut (Cutting), nobody holds a card yet
   try {
     wsSend(hostWs, { type: 'intent', intent: { type: 'start' } })
     const msg = await hostInbox.waitFor(m => m.type === 'private' && m.private, 15000)
     const priv = msg.private
-    if (priv.phase !== 'Bidding' || priv.hand.length !== 18) {
+    if (priv.phase !== 'Cutting' || priv.hand.length !== 0) {
       throw new Error(`phase=${priv.phase} hand=${priv.hand.length}`)
     }
-    pass('Start deal', `Bidding, ${priv.hand.length} cards`)
+    pass('Start deal', 'Cutting, 0 cards')
   } catch (e) {
     fail('Start deal', e.message)
   }
@@ -352,7 +352,12 @@ async function main() {
         await new Promise(r => setTimeout(r, 450))
         continue
       }
-      if (phase === 'Bidding') {
+      if (phase === 'Cutting') {
+        wsSend(hostWs, { type: 'intent', intent: { type: 'cut', at: 39 } })
+      } else if (phase === 'Bidding') {
+        if (priv.hand.length !== 18) {
+          throw new Error(`Bidding with ${priv.hand.length} cards`)
+        }
         wsSend(hostWs, { type: 'intent', intent: { type: 'bid', bid: 'passe' } })
       } else if (phase === 'DogEcarta') {
         const n = priv.playerCount === 5 ? 3 : 6

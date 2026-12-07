@@ -61,9 +61,10 @@ export default defineNuxtConfig({
             : '')
       }
     },
+    // Le cookie de session est scellé avec un secret dérivé de `appSecret`
+    // (variable NUXT_APP_SECRET, 32 caractères minimum, obligatoire en production).
     session: {
       maxAge: 60 * 60 * 24 * 7,
-      password: process.env.NUXT_SESSION_PASSWORD || '',
       cookie: {
         sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
         secure: process.env.NODE_ENV === 'production'

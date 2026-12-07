@@ -54,7 +54,7 @@ async function registerOrLogin() {
   }
   const setCookie = res.headers.getSetCookie?.() ?? []
   const raw = setCookie.join('; ') || res.headers.get('set-cookie') || ''
-  const match = raw.match(/nuxt-session=[^;]+/)
+  const match = raw.match(/nuxt-auth-session=[^;]+/)
   if (!match) throw new Error(`No session cookie (${res.status})`)
   cookieJar = match[0]
 }

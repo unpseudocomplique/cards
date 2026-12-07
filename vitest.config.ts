@@ -1,6 +1,9 @@
 import { defineConfig } from 'vitest/config'
 import { fileURLToPath } from 'node:url'
 
+// Vite n'accepte pas les séparateurs Windows (`\`) dans un remplacement d'alias.
+const dir = (rel: string) => fileURLToPath(new URL(rel, import.meta.url)).replaceAll('\\', '/')
+
 export default defineConfig({
   test: {
     include: ['tests/**/*.test.ts'],
@@ -8,8 +11,8 @@ export default defineConfig({
   },
   resolve: {
     alias: {
-      '~~': fileURLToPath(new URL('./', import.meta.url)),
-      '~/': fileURLToPath(new URL('./app/', import.meta.url))
+      '~~': dir('./'),
+      '~/': dir('./app/')
     }
   }
 })

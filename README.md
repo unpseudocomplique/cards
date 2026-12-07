@@ -29,7 +29,7 @@ Dans Coolify ou la plateforme qui construit le `Dockerfile`:
 DATABASE_URL=postgresql://quizwar:quizwar@<postgres-host>:5432/cards
 NUXT_PUBLIC_SITE_URL=https://cards.untestcomplique.com
 NUXT_PUBLIC_YJS_WEBSOCKET_URL=wss://<y-websocket-host>:1234
-NUXT_SESSION_PASSWORD=<secret-long-32-chars-minimum>
+NUXT_APP_SECRET=<secret-long-32-chars-minimum>
 NUXT_OAUTH_GOOGLE_CLIENT_ID=<google-client-id-prod>
 NUXT_OAUTH_GOOGLE_CLIENT_SECRET=<google-client-secret-prod>
 GOOGLE_GENERATIVE_AI_API_KEY=<google-generative-ai-key>
