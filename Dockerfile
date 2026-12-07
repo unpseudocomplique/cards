@@ -48,4 +48,6 @@ ENV PORT=3000
 
 EXPOSE 3000
 
-CMD ["sh", "-c", "npx drizzle-kit migrate && node .output/server/index.mjs"]
+# nuxt-auth-utils 0.6 seals sessions with NUXT_APP_SECRET; a server still set up with
+# the former NUXT_SESSION_PASSWORD only reuses it rather than failing every session read.
+CMD ["sh", "-c", "export NUXT_APP_SECRET=\"${NUXT_APP_SECRET:-$NUXT_SESSION_PASSWORD}\" && npx drizzle-kit migrate && node .output/server/index.mjs"]
