@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { seatLabelAnchor, seatTrickCardHeight, seatTrickSpot, trickLayout } from '../../app/utils/seatLayout'
+import { medallionSize, seatLabelAnchor, seatMedallion, seatTrickCardHeight, seatTrickSpot, trickLayout } from '../../app/utils/seatLayout'
 
 const VIEWS = [
   { width: 390, height: 844, mobile: true },
@@ -43,6 +43,21 @@ describe('trick cards in front of each player', () => {
     expect(local.y).toBeGreaterThan(top.y)
     expect(left.x).toBeLessThan(local.x)
     expect(right.x).toBeGreaterThan(local.x)
+  })
+
+  it.each([
+    { width: 375, height: 667, mobile: true },
+    { width: 390, height: 844, mobile: true },
+    { width: 412, height: 915, mobile: true }
+  ])('upright phone $width×$height: side cards and their tag stay above your portrait', (view) => {
+    const h = seatTrickCardHeight(view, 5)
+    const portrait = seatMedallion(0, 0, 5, view)
+    const portraitTop = portrait.y - medallionSize(view) * 0.86 / 2
+    for (const seat of [1, 4]) {
+      const spot = seatTrickSpot(seat, 0, 5, view)
+      // Card bottom, then the name tag (about 26 px) under it.
+      expect(spot.y + h / 2 + 26).toBeLessThanOrEqual(portraitTop)
+    }
   })
 })
 

@@ -27,12 +27,13 @@ function relativeSeat(seat: number, localSeat: number, playerCount: number) {
 
 /**
  * Medallion centres (fractions of the screen) by relative seat. Landscape and
- * desktop keep the top-centre clear for the score plaque on 5 players.
+ * desktop have the score plaque and its caption in the top-left corner: on 5
+ * players the two top seats sit right of it.
  */
 const WIDE_SEATS: Record<number, Array<[number, number]>> = {
   3: [[0, 0], [0.09, 0.3], [0.91, 0.3]],
   4: [[0, 0], [0.08, 0.3], [0.5, 0.15], [0.92, 0.33]],
-  5: [[0, 0], [0.08, 0.3], [0.33, 0.15], [0.67, 0.15], [0.92, 0.33]]
+  5: [[0, 0], [0.08, 0.3], [0.41, 0.15], [0.7, 0.15], [0.92, 0.33]]
 }
 const UPRIGHT_SEATS: Record<number, Array<[number, number]>> = {
   3: [[0, 0], [0.15, 0.24], [0.85, 0.24]],
@@ -94,9 +95,9 @@ function isShortView(view: { height: number }) {
  * trick fits side by side; null keeps TrickOverlay's preset size.
  */
 export function trickCardHeight(view: { width: number, height: number }, playerCount: number): number | null {
-  // Landscape phones: little height, but still bigger than the preset.
+  // Landscape phones: little height, between the top players and the hand.
   if (isShortView(view)) {
-    return 84
+    return 78
   }
   if (!isPortraitView(view)) {
     return null
@@ -109,11 +110,11 @@ export function trickCardHeight(view: { width: number, height: number }, playerC
 
 /**
  * Box covered by the trick overlay (TrickOverlay centres it with a bottom
- * padding of 14vh, 18vh on narrow screens, 8vh upright, 21vh on short screens).
+ * padding of 14vh, 18vh on narrow screens, 8vh upright, 6vh on short screens).
  */
 export function trickZone(view: TableViewport, playerCount = 4) {
   const bottomPadding = isShortView(view)
-    ? 0.21
+    ? 0.06
     : isPortraitView(view) ? 0.08 : view.mobile ? 0.18 : 0.14
   const centerY = view.height * (1 - bottomPadding) / 2
   const cardHeight = trickCardHeight(view, playerCount)
@@ -165,6 +166,8 @@ const SEAT_TRICK_SPOTS: Record<number, Array<[number, number]>> = {
   4: [[0, 0.62], [-0.6, 0], [0, -0.62], [0.6, 0]],
   5: [[0, 0.62], [-0.66, 0.12], [-0.33, -0.56], [0.33, -0.56], [0.66, 0.12]]
 }
+/** Upright phones, 5 players: side cards higher so their name tag clears your portrait; top cards closer together to make room. */
+const UPRIGHT_TRICK_SPOTS_5: Array<[number, number]> = [[0, 0.62], [-0.68, -0.16], [-0.26, -0.56], [0.26, -0.56], [0.68, -0.16]]
 
 /** Height (px) of the trick cards when each lies in front of its player. */
 export function seatTrickCardHeight(view: { width: number, height: number }, playerCount: number): number {
@@ -177,7 +180,8 @@ export function seatTrickSpot(seat: number, localSeat: number, playerCount: numb
   const w = h * 0.62
   const rel = (seat - localSeat + playerCount) % playerCount
   const zone = trickZone(view, playerCount)
-  const [fx, fy] = SEAT_TRICK_SPOTS[playerCount]?.[rel] ?? [0, 0]
+  const spots = playerCount === 5 && isPortraitView(view) ? UPRIGHT_TRICK_SPOTS_5 : SEAT_TRICK_SPOTS[playerCount]
+  const [fx, fy] = spots?.[rel] ?? [0, 0]
   let x: number
   let y: number
   if (isPortraitView(view)) {

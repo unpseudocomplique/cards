@@ -43,7 +43,7 @@ const goal = computed(() => props.state.endMode === 'threshold'
       Scores
     </h2>
     <p class="mt-1 text-xs text-[#3b2a18]/60">
-      {{ goal }} · donne {{ state.dealIndex + 1 }}
+      {{ goal }} · donne {{ Math.max(1, state.dealIndex) }}
     </p>
 
     <div class="mt-3 grid gap-4 short:grid-cols-2">

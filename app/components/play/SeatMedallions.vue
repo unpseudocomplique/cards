@@ -3,7 +3,7 @@ import { tarotCardLabel } from '~/utils/tarotCardLabel'
 import { AnimatePresence, motion } from 'motion-v'
 import type { PublicGameView } from '~~/shared/tarot'
 import { contractLabels } from '~/utils/tarotContracts'
-import { medallionSize, seatMedallion } from '~/utils/seatLayout'
+import { isPortraitView, medallionSize, seatMedallion } from '~/utils/seatLayout'
 import { seatAvatar } from '~/utils/seatAvatar'
 import { seatColor } from '~/utils/seatColors'
 
@@ -26,6 +26,8 @@ const props = defineProps<{
   /** 5 players: the local player secretly holds the called king. */
   calledPartner?: boolean
   faceUrls?: Map<string, string | null>
+  /** A panel of yours (cut, king call, discard) is open over the bottom of the table. */
+  localPanel?: boolean
 }>()
 
 const view = computed(() => ({ width: props.sceneWidth, height: props.sceneHeight, mobile: props.mobile }))
@@ -77,11 +79,17 @@ function lastBid(seat: number) {
   return entry.bid === 'passe' ? { label: 'Passe', pass: true } : { label: contractLabels[entry.bid], pass: false }
 }
 
-const players = computed(() => props.state.seats.map((seat, index) => {
+/** Phone held upright: a panel docked at the bottom (cut, king, discard) stands in for your own portrait. */
+const hideLocal = computed(() => Boolean(props.localPanel) && isPortraitView(view.value))
+
+const players = computed(() => props.state.seats.flatMap((seat, index) => {
+  if (hideLocal.value && index === props.localSeat) {
+    return []
+  }
   const local = index === props.localSeat
   const point = seatMedallion(index, props.localSeat, props.state.playerCount, view.value)
   const delta = scoring.value ? Number(props.state.lastDeltas?.[index] ?? 0) : null
-  return {
+  return [{
     seat: index,
     local,
     x: point.x,
@@ -98,7 +106,7 @@ const players = computed(() => props.state.seats.map((seat, index) => {
     right: point.x > props.sceneWidth * 0.6,
     // Your own portrait is a little smaller: the hand is yours already.
     size: local ? Math.round(size.value * 0.86) : size.value
-  }
+  }]
 }))
 
 /** The called king as a big, readable tag: rank letter and suit symbol. */

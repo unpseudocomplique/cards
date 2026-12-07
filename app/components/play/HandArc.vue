@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { AnimatePresence, motion } from 'motion-v'
-import { cardSuit as tarotSuit, sortHand, type CardId } from '~~/shared/tarot'
+import { cardLabelFr, cardSuit as tarotSuit, sortHand, type CardId } from '~~/shared/tarot'
 import { safeAreaInsets } from '~/utils/safeArea'
 
 const props = defineProps<{
@@ -112,10 +112,16 @@ const rotationOverhang = computed(() => {
   return Math.round((cardHeight.value * 0.35) * Math.sin((maxArc * Math.PI) / 180))
 })
 
+/**
+ * Landscape phones: the hand dips below the screen edge (the index is at the
+ * top of the cards) so the trick and the top players keep some height.
+ */
+const sink = computed(() => isShort.value ? Math.round(cardHeight.value * 0.25) : 0)
+
 /** Height reserved for the fan; tight on phones so the table keeps the rest. */
 const handHeight = computed(() => {
   if (isShort.value || isPortrait.value) {
-    return `${cardHeight.value + rowLift.value + rotationOverhang.value + 24}px`
+    return `${cardHeight.value + rowLift.value + rotationOverhang.value + 24 - sink.value}px`
   }
   return `calc(${isMobile.value ? 'min(30vh, 240px)' : 'min(34vh, 280px)'} + ${rowLift.value}px)`
 })
@@ -340,7 +346,7 @@ function onPlay(card: CardId, event: MouseEvent) {
       <p
         v-if="prompt"
         class="pointer-events-none absolute left-1/2 z-[300] flex -translate-x-1/2 items-center gap-2 rounded-lg bg-amber-300 px-3.5 py-1.5 text-sm font-semibold whitespace-nowrap text-neutral-950 short:py-1 short:text-xs shadow-lg shadow-black/40"
-        :style="{ bottom: `${cardHeight + rowLift + rotationOverhang + (isShort ? 16 : 34)}px` }"
+        :style="{ bottom: `${cardHeight + rowLift + rotationOverhang - sink + (isShort ? 22 : 34)}px` }"
         role="status"
       >
         <UIcon
@@ -352,7 +358,7 @@ function onPlay(card: CardId, event: MouseEvent) {
     </Transition>
     <div
       class="relative mb-1 shrink-0"
-      :style="{ height: `${cardHeight}px`, aspectRatio: 'var(--table-card-ratio, 2 / 3)' }"
+      :style="{ height: `${cardHeight}px`, aspectRatio: 'var(--table-card-ratio, 2 / 3)', marginBottom: sink ? `${-sink}px` : undefined }"
     >
       <AnimatePresence>
         <motion.button
@@ -370,7 +376,7 @@ function onPlay(card: CardId, event: MouseEvent) {
           :transition="spring"
           :style="{ zIndex: cardMotion(card).zIndex }"
           :aria-disabled="!isPlayable(card)"
-          :aria-label="card"
+          :aria-label="cardLabelFr(card)"
           @click.stop="onPlay(card, $event)"
           @pointerdown="onPressStart(card, $event)"
           @pointermove="onPressMove"

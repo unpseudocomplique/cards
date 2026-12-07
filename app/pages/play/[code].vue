@@ -100,6 +100,8 @@ const needsKingCall = computed(() =>
 const discardSize = computed<3 | 6>(() => publicState.value?.playerCount === 5 ? 3 : 6)
 const canDiscard = computed(() => phase.value === 'DogEcarta' && isTaker.value && Boolean(privateState.value) && !needsKingCall.value)
 const showSummary = computed(() => phase.value === 'Scoring' || phase.value === 'MatchOver')
+/** Panels that sit at the bottom of an upright phone, under the thumb, in place of your hand and portrait. */
+const bottomPanel = computed(() => needsKingCall.value || canDiscard.value || phase.value === 'Scoring')
 
 /*
  * The cut: shown while the pack waits on the table, then a moment more so
@@ -283,7 +285,7 @@ useTableFullscreen().install()
 
   <div
     v-else-if="publicState && !isLobby"
-    class="relative h-dvh w-full overflow-hidden overscroll-none bg-neutral-950"
+    class="relative h-dvh w-full overflow-clip overscroll-none bg-neutral-950"
     :style="{ '--table-card-ratio': cardRatio }"
   >
     <ClientOnly>
@@ -294,6 +296,7 @@ useTableFullscreen().install()
         :private-state="privateState"
         :debug-gfx="debugGfx"
         :show-hand="showHand"
+        :local-panel="showCut || bottomPanel"
         :emotes="emotes"
         :called-partner="isCalledPartner"
         @play="play"
@@ -321,7 +324,7 @@ useTableFullscreen().install()
 
       <div
         v-if="showCut"
-        class="pointer-events-auto mt-16 w-full short:mt-12"
+        class="pointer-events-auto mt-16 w-full short:mt-12 upright:mt-auto upright:mb-2"
       >
         <PlayCutDock
           :state="publicState"
@@ -333,7 +336,7 @@ useTableFullscreen().install()
 
       <div
         v-else-if="phase === 'Bidding'"
-        class="pointer-events-auto absolute inset-x-0 top-[38%] flex justify-center px-3 upright:top-[40%] short:top-[35%]"
+        class="pointer-events-auto absolute inset-x-0 top-[38%] flex justify-center px-3 upright:top-auto upright:bottom-[calc(37%+38px)] short:top-[35%]"
       >
         <PlayBidDock
           :state="publicState"
@@ -368,6 +371,7 @@ useTableFullscreen().install()
       <div
         v-if="needsKingCall || canDiscard || showSummary"
         class="pointer-events-auto m-auto w-full max-w-2xl py-3 short:max-w-4xl short:py-1"
+        :class="{ 'upright:mb-0 upright:pb-1': bottomPanel, 'min-h-0 overflow-y-auto overscroll-contain': needsKingCall || canDiscard }"
       >
         <PlayKingCallPanel
           v-if="needsKingCall"

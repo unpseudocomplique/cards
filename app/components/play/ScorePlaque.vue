@@ -87,8 +87,11 @@ const takerName = computed(() => {
 
 const caption = computed(() => {
   if (!bid.value || props.state.phase === 'Bidding') {
-    const goalText = props.state.endMode === 'threshold' ? `${props.state.endValue} pts` : `${props.state.dealIndex + 1}/${props.state.endValue}`
-    return `Donne ${props.state.dealIndex + 1} · ${goalText}`
+    // dealIndex counts the deal being played (1 for the first), 0 in the lobby.
+    const deal = Math.max(1, props.state.dealIndex)
+    return props.state.endMode === 'threshold'
+      ? `Donne ${deal} · en ${props.state.endValue} pts`
+      : `Donne ${deal}/${props.state.endValue}`
   }
   return `${contractLabels[bid.value.contract]} de ${takerName.value} · il faut ${goal.value} (${oudlers.value} bout${oudlers.value > 1 ? 's' : ''})`
 })

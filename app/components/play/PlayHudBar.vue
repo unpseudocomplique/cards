@@ -5,9 +5,10 @@ import type { TableEmote } from '~~/shared/play/emotes'
 /**
  * Corners of the table: leave and the previous trick (top left), the score plaque (top centre on
  * upright phones, beside the leave button elsewhere), reactions and settings
- * (top right, clear of the score notebook).
+ * (top right, clear of the score notebook; upright phones get a scores button
+ * there instead of the notebook).
  */
-defineProps<{
+const props = defineProps<{
   state: PublicGameView
   localSeat: number | null
   degraded?: boolean
@@ -26,6 +27,24 @@ const emit = defineEmits<{
   emote: [emote: TableEmote]
   lastTrick: []
 }>()
+
+/**
+ * Upright phones: the partner badge would sit on the top players' portraits,
+ * so it only shows for a moment (your portrait keeps a handshake chip).
+ */
+const upright = useMediaQuery('(max-aspect-ratio: 17 / 20)')
+const partnerSecret = computed(() => Boolean(props.calledPartner && props.state.partnerSeat == null))
+const partnerBadgeFresh = shallowRef(false)
+watch(partnerSecret, (secret, _old, onCleanup) => {
+  partnerBadgeFresh.value = secret
+  if (secret) {
+    const timer = setTimeout(() => {
+      partnerBadgeFresh.value = false
+    }, 6_000)
+    onCleanup(() => clearTimeout(timer))
+  }
+}, { immediate: true })
+const showPartnerBadge = computed(() => partnerSecret.value && (!upright.value || partnerBadgeFresh.value))
 </script>
 
 <template>
@@ -63,9 +82,11 @@ const emit = defineEmits<{
       <Transition
         enter-active-class="transition duration-500 ease-out"
         enter-from-class="scale-75 opacity-0"
+        leave-active-class="transition duration-300 ease-in"
+        leave-to-class="scale-75 opacity-0"
       >
         <span
-          v-if="calledPartner && state.partnerSeat == null"
+          v-if="showPartnerBadge"
           class="mt-1.5 flex items-center gap-1 rounded-full bg-[#2f8fb0] px-2.5 py-0.5 text-[11px] font-bold text-white shadow-md ring-1 ring-[#f2d79a]"
           title="Vous avez le roi appelé : vous jouez avec le preneur. Les autres ne le savent pas encore."
         >
@@ -106,6 +127,13 @@ const emit = defineEmits<{
         @send="emit('emote', $event)"
       />
       <PlayTableSettings />
+      <!-- Upright phones have no score notebook on the felt. -->
+      <PlayRoundButton
+        class="hud-scores"
+        icon="i-lucide-notebook-pen"
+        label="Scores de la partie"
+        @click="emit('scores')"
+      />
     </div>
   </div>
 </template>
@@ -121,6 +149,7 @@ const emit = defineEmits<{
   flex-direction: column;
   align-items: center;
 }
+.hud-right .hud-scores { display: none; }
 .hud-right {
   position: absolute;
   top: 0;
@@ -133,6 +162,7 @@ const emit = defineEmits<{
 @media (max-aspect-ratio: 17 / 20) {
   .hud-plaque { left: 50%; transform: translateX(-50%); }
   .hud-right { right: 0; flex-direction: column; align-items: flex-end; }
+  .hud-right .hud-scores { display: grid; }
 }
 @media (max-height: 520px) {
   .hud-plaque { top: calc(-1 * max(0.5rem, env(safe-area-inset-top))); }

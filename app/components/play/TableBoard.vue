@@ -22,6 +22,8 @@ const props = defineProps<{
   emotes?: ShownEmote[]
   /** 5 players: the local player secretly holds the called king. */
   calledPartner?: boolean
+  /** A panel of yours (cut, king call, discard) is open over the bottom of the table. */
+  localPanel?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -533,6 +535,7 @@ const priorityCodes = computed(() => {
         :highlight-seat="collectingToSeat"
         :called-partner="calledPartner"
         :face-urls="faceUrlMap"
+        :local-panel="localPanel"
       />
 
       <PlayEmoteBubbles

@@ -3,7 +3,7 @@ import { ambianceTheme } from '~/utils/ambianceThemes'
 
 /**
  * The table seen from above, zoomed in: the cloth fills the screen and the
- * wood only shows in the corners. A few things lie on it: a cup, a candle
+ * wood only shows in the corners. A few things lie on it on wide screens: a cup
  * and the score notebook (tap it to see the scores).
  */
 defineProps<{
@@ -166,65 +166,6 @@ const style = computed(() => ({
       />
     </svg>
 
-    <!-- Candle in a brass holder, with its flickering glow -->
-    <div
-      class="table-prop table-candle"
-      aria-hidden="true"
-    >
-      <span class="table-candle-glow" />
-      <svg viewBox="0 0 90 90">
-        <defs>
-          <radialGradient
-            id="candle-brass"
-            cx=".4"
-            cy=".35"
-          ><stop
-            offset="0"
-            stop-color="#ffe7a8"
-          /><stop
-            offset=".6"
-            stop-color="#c9a463"
-          /><stop
-            offset="1"
-            stop-color="#6b4a1c"
-          /></radialGradient>
-        </defs>
-        <circle
-          cx="48"
-          cy="49"
-          r="30"
-          fill="rgba(0,0,0,.35)"
-        />
-        <circle
-          cx="45"
-          cy="45"
-          r="28"
-          fill="url(#candle-brass)"
-        />
-        <circle
-          cx="45"
-          cy="45"
-          r="13"
-          fill="#f4ecd8"
-          stroke="#d9cdb2"
-          stroke-width="2"
-        />
-        <circle
-          class="table-candle-flame"
-          cx="45"
-          cy="45"
-          r="5"
-          fill="rgba(255,200,90,.6)"
-        />
-        <circle
-          cx="45"
-          cy="45"
-          r="2.6"
-          fill="#ffcf5a"
-        />
-      </svg>
-    </div>
-
     <!-- Score notebook: lies under the cards, but a clear hit area above
          the play layer keeps it tappable even when a card covers it. -->
     <template v-if="!hideNotebook">
@@ -298,22 +239,13 @@ const style = computed(() => ({
 .table-prop { position: absolute; }
 
 .table-cup { width: 112px; height: 112px; left: -40px; bottom: 26%; }
-.table-room--short .table-cup { width: 96px; height: 96px; left: -38px; bottom: 30%; }
-.table-room--portrait .table-cup { width: 92px; height: 92px; left: -50px; top: 46%; bottom: auto; }
-
-.table-candle { width: 74px; height: 74px; display: none; }
-.table-room--portrait .table-candle { display: block; right: -20px; top: 19%; }
-.table-candle svg { position: relative; width: 100%; height: 100%; }
-.table-candle-glow {
-  position: absolute;
-  inset: -70%;
-  border-radius: 9999px;
-  background: radial-gradient(circle, rgba(255, 210, 120, 0.4), rgba(255, 210, 120, 0) 65%);
-  animation: candle-glow 3.2s ease-in-out infinite alternate;
-}
-.table-candle-flame { animation: candle-flame 1.3s ease-in-out infinite alternate; transform-origin: 45px 45px; }
-@keyframes candle-glow { from { opacity: 0.75; transform: scale(0.96); } to { opacity: 1; transform: scale(1.04); } }
-@keyframes candle-flame { from { transform: scale(0.85); opacity: 0.7; } to { transform: scale(1.15); opacity: 1; } }
+/*
+ * Phones have no spare felt: the cup sat under your portrait and the trick,
+ * the notebook was cut by the screen edge. Only the wide table keeps them;
+ * phones reach the scores from the plaque and a HUD button.
+ */
+.table-room--short .table-cup,
+.table-room--portrait .table-cup { display: none; }
 
 .table-notebook,
 .table-notebook-hit {
@@ -342,9 +274,7 @@ const style = computed(() => ({
 .table-room--short .table-notebook,
 .table-room--short .table-notebook-hit { width: 88px; height: 116px; right: -22px; top: -30px; }
 .table-room--portrait .table-notebook,
-.table-room--portrait .table-notebook-hit { width: 82px; height: 108px; right: -30px; top: auto; bottom: 37%; transform: rotate(-12deg); }
-.table-room--portrait .table-notebook-hit:hover + .table-notebook { transform: rotate(-8deg) translateX(-4px) scale(1.04); }
-.table-room--portrait .table-notebook-hit:active + .table-notebook { transform: rotate(-8deg) translateX(-4px) scale(0.98); }
+.table-room--portrait .table-notebook-hit { display: none; }
 .table-notebook-cover {
   position: absolute;
   inset: 0;
@@ -376,9 +306,5 @@ const style = computed(() => ({
   background: linear-gradient(90deg, #e8b84a, #c4902a);
   transform: rotate(16deg);
   box-shadow: 2px 4px 6px rgba(0, 0, 0, 0.4);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .table-candle-glow, .table-candle-flame { animation: none; }
 }
 </style>

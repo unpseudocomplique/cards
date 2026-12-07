@@ -37,6 +37,9 @@ const seated = computed(() => props.state?.seats.filter(seat => seat.userId || s
 const missing = computed(() => (props.state?.playerCount ?? 0) - seated.value)
 const ready = computed(() => props.state?.seats.every(seat => seat.userId !== null) ?? false)
 
+/** The link without its scheme, easier to read. */
+const inviteLabel = computed(() => props.inviteUrl.replace(/^https?:\/\//, ''))
+
 const endLabel = computed(() => {
   if (!props.state) {
     return ''
@@ -69,10 +72,10 @@ async function share() {
 </script>
 
 <template>
-  <div class="relative min-h-dvh overflow-hidden px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))] sm:px-6">
+  <div class="relative min-h-dvh overflow-x-clip px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))] sm:px-6">
     <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_50%_at_50%_45%,var(--color-violet-950),transparent_80%)]" />
 
-    <div class="relative mx-auto flex max-w-3xl flex-col gap-8">
+    <div class="relative mx-auto flex max-w-3xl flex-col gap-8 short:gap-4">
       <header class="flex items-center justify-between">
         <UButton
           to="/play"
@@ -94,16 +97,16 @@ async function share() {
         <p class="text-sm text-muted">
           Salle d’attente · {{ endLabel }}
         </p>
-        <h1 class="mt-2 font-display text-5xl text-highlighted sm:text-6xl">
+        <h1 class="mt-2 font-display text-5xl text-highlighted sm:text-6xl short:mt-0 short:text-3xl">
           Table {{ code }}
         </h1>
       </div>
 
-      <AppInstallBanner class="mx-auto w-full max-w-xl" />
+      <AppInstallBanner class="mx-auto w-full max-w-xl short:hidden" />
 
       <template v-if="state">
         <!-- Table -->
-        <div class="relative mx-auto aspect-[16/10] w-full max-w-xl">
+        <div class="relative mx-auto aspect-[16/10] w-full max-w-xl short:max-w-sm">
           <div class="absolute inset-[16%_14%] rounded-[50%] bg-emerald-900 shadow-[inset_0_0_80px_rgba(0,0,0,0.65),0_30px_60px_-20px_rgba(0,0,0,0.8)] ring-[10px] ring-amber-950" />
           <div class="absolute inset-0 grid place-items-center">
             <p
@@ -185,34 +188,41 @@ async function share() {
           </div>
         </div>
 
-        <!-- Invite -->
-        <div class="mx-auto flex w-full max-w-md flex-col items-center gap-3 rounded-2xl bg-elevated/60 p-4 ring ring-default backdrop-blur">
+        <!-- Invite: only useful while seats are free -->
+        <div
+          v-if="!ready"
+          class="mx-auto flex w-full max-w-md flex-col items-center gap-3 rounded-2xl bg-elevated/60 p-4 ring ring-default backdrop-blur"
+        >
           <p class="text-sm text-muted">
-            Invitez les autres joueurs
+            Invitez les autres joueurs · code <span class="font-mono font-semibold text-default">{{ code }}</span>
           </p>
+          <!-- Phones: a truncated URL helps no one, the buttons say it all. -->
+          <UInput
+            :model-value="inviteLabel"
+            readonly
+            class="hidden w-full sm:block"
+            :ui="{ base: 'font-mono text-xs' }"
+            aria-label="Lien d’invitation"
+            @focus="($event.target as HTMLInputElement).select()"
+          />
           <div class="flex w-full gap-2">
-            <UInput
-              :model-value="inviteUrl"
-              readonly
-              class="flex-1"
-              :ui="{ base: 'font-mono text-xs' }"
-              aria-label="Lien d’invitation"
-              @focus="($event.target as HTMLInputElement).select()"
-            />
             <UButton
               :icon="copied ? 'i-lucide-check' : 'i-lucide-copy'"
-              :label="copied ? 'Copié' : 'Copier'"
+              :label="copied ? 'Lien copié' : 'Copier le lien'"
               color="neutral"
               variant="subtle"
+              size="lg"
+              class="flex-1 justify-center"
               @click="copyLink"
             />
             <UButton
               v-if="canShare"
               icon="i-lucide-share"
+              label="Partager"
               color="neutral"
               variant="subtle"
-              square
-              aria-label="Partager"
+              size="lg"
+              class="flex-1 justify-center"
               @click="share"
             />
           </div>
@@ -247,23 +257,26 @@ async function share() {
             {{ BOT_LEVEL_HINTS[nextBotLevel] }}
           </p>
         </div>
+        <!-- Host actions stay under the thumb on phones. -->
         <div
           v-if="isHost"
-          class="flex flex-col items-center gap-3 sm:flex-row sm:justify-center"
+          class="sticky bottom-[max(1rem,env(safe-area-inset-bottom))] z-10 mx-auto flex w-full max-w-md flex-col items-stretch gap-3 sm:static sm:flex-row sm:justify-center"
         >
           <UButton
+            v-if="!ready"
             :label="`Ajouter un bot ${BOT_LEVEL_LABELS[nextBotLevel].toLowerCase()}`"
             icon="i-lucide-bot"
             color="neutral"
             variant="subtle"
             size="lg"
-            :disabled="ready"
+            class="justify-center bg-elevated shadow-lg shadow-black/40 sm:shadow-none"
             @click="emit('addBot', nextBotLevel)"
           />
           <UButton
             label="Lancer la partie"
             icon="i-lucide-play"
-            size="lg"
+            size="xl"
+            class="justify-center shadow-lg shadow-black/40 sm:shadow-none"
             :disabled="!ready"
             @click="emit('start')"
           />
@@ -271,8 +284,9 @@ async function share() {
         <p
           v-else
           class="text-center text-sm text-muted"
+          aria-live="polite"
         >
-          L’hôte lancera la partie dès que la table sera complète.
+          {{ ready ? 'Tout le monde est là : l’hôte va lancer la partie.' : 'L’hôte lancera la partie dès que la table sera complète.' }}
         </p>
       </template>
 
