@@ -5,6 +5,7 @@ import { KING_IDS } from '../../../shared/tarot/announces'
 import { toPrivateView } from '../../../shared/tarot/publicView'
 import { compareSuitRank, trickLedSuit, trumpValue } from '../../../shared/tarot/trick'
 import type { CardId, GameState, Intent, PlayerCount } from '../../../shared/tarot/types'
+import { chooseCutIntent } from '../../../shared/tarot/botPolicy'
 
 function chienSize(playerCount: PlayerCount): 6 | 3 {
   return playerCount === 5 ? 3 : 6
@@ -243,6 +244,8 @@ export function chooseBotIntent(state: GameState, seat: number): Intent {
   }
 
   switch (state.phase) {
+    case 'Cutting':
+      return chooseCutIntent(state, seat)
     case 'Bidding':
       return chooseBidIntent(state, seat)
     case 'DogEcarta':

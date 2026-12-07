@@ -10,7 +10,7 @@ import { choosePlay } from './bot/play'
 import { hashSeed, seededRng, type Rng } from './bot/rng'
 import type { BotLevel, CardId, GameState, Intent, PlayerCount } from './types'
 
-export { evaluateHandStrength, handPoints } from './bot/bidding'
+export { handPoints } from './bot/bidding'
 
 export const BOT_LEVEL_LABELS: Record<BotLevel, string> = {
   facile: 'Facile',
@@ -57,22 +57,28 @@ function chooseCallKingIntent(state: GameState, seat: number, level: BotLevel): 
     .map((card) => {
       const suit = botSuit(card)!
       const inSuit = hand.filter(c => botSuit(c) === suit)
-      let score = inSuit.length
       if (hand.includes(card)) {
         // Calling one's own card means playing alone.
-        score -= 100
+        return { card, score: -100 }
       }
-      if (level !== 'facile') {
-        const rank = rankOf(card)
-        // Holding the honour just under the called card makes it master later.
-        if (inSuit.some(c => rankOf(c) === rank - 1)) {
-          score += 1.5
-        }
-        if (inSuit.length === 0) {
-          score -= 1
-        }
-        score += inSuit.filter(c => rankOf(c) >= 11).length * 0.3
+      if (level === 'facile') {
+        // A beginner calls in the suit it holds most of.
+        return { card, score: inSuit.length }
       }
+      const rank = rankOf(card)
+      let score = 0
+      // The honour just under the called card becomes master once it falls.
+      if (inSuit.some(c => rankOf(c) === rank - 1)) {
+        score += 2.5
+      } else if (inSuit.some(c => rankOf(c) === rank - 2)) {
+        score += 1
+      }
+      // Short is best: the called card is cashed before the defence cuts, and
+      // the taker can still lead the suit to find the partner. A long suit
+      // gets cut early; a void leaves the partner unknown for long.
+      const length = inSuit.length
+      score += length === 0 ? -1 : length <= 3 ? 1 : length === 4 ? 0 : -1.5
+      score += inSuit.filter(c => rankOf(c) >= 11).length * 0.3
       return { card, score }
     })
     .sort((a, b) => b.score - a.score)

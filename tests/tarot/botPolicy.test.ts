@@ -107,7 +107,7 @@ describe('chooseBotIntent bidding', () => {
   const decent = hand18(
     'trump-21', 'trump-4', 'trump-8', 'trump-11', 'trump-13', 'trump-17',
     'hearts-k', 'hearts-q', 'hearts-3', 'hearts-5',
-    'clubs-2', 'clubs-6', 'clubs-9', 'diamonds-c', 'diamonds-3', 'diamonds-8', 'spades-7', 'spades-j'
+    'trump-19', 'clubs-6', 'clubs-9', 'diamonds-c', 'diamonds-3', 'diamonds-8', 'spades-7', 'spades-j'
   )
   const monster = hand18(
     'trump-21', 'trump-1', 'excuse', 'trump-20', 'trump-19', 'trump-18', 'trump-17', 'trump-16', 'trump-12', 'trump-9', 'trump-7',
@@ -119,7 +119,7 @@ describe('chooseBotIntent bidding', () => {
     expect(chooseBotIntent(state, 1, level)).toEqual({ type: 'bid', bid: 'passe' })
   })
 
-  it('takes a decent hand (21, six trumps, king-queen)', () => {
+  it('takes a decent hand (21, seven trumps, king-queen)', () => {
     const state = biddingState(decent)
     const intent = chooseBotIntent(state, 1, 'difficile')
     expect(intent).toEqual({ type: 'bid', bid: 'prise' })

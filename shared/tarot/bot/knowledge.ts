@@ -244,7 +244,9 @@ export function buildKnowledge(state: GameState, seat: number, level: BotLevel):
   const n = state.playerCount
   const voids = Array.from({ length: n }, emptyVoids)
   const maxTrump = Array.from({ length: n }, () => 21)
-  if (level === 'difficile') {
+  // A medium player notices who did not follow suit; only a strong one also
+  // works out the highest trump each player can still hold.
+  if (level !== 'facile') {
     for (const t of [...history, trick]) {
       const led = ledSuitOf(t)
       if (!led) {
@@ -265,7 +267,7 @@ export function buildKnowledge(state: GameState, seat: number, level: BotLevel):
             }
           }
           const bestTrump = best && botSuit(best.card) === 'trumps' ? rankOf(best.card) : 0
-          if (suit === 'trumps' && bestTrump > 0 && rankOf(entry.card) < bestTrump) {
+          if (level === 'difficile' && suit === 'trumps' && bestTrump > 0 && rankOf(entry.card) < bestTrump) {
             // Did not overtrump: holds nothing above the best trump.
             maxTrump[entry.seat] = Math.min(maxTrump[entry.seat]!, bestTrump)
           }

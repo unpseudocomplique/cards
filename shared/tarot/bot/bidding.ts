@@ -4,20 +4,6 @@ import type { BotLevel, CardId, PlayerCount } from '../types'
 import { botSuit, isRealTrump, PLAIN_SUITS, rankOf } from './cards'
 import type { Rng } from './rng'
 
-/** Old rough strength used by the easy bots (and kept for compatibility). */
-export function evaluateHandStrength(hand: CardId[]): number {
-  const realTrumps = hand.filter(isRealTrump)
-  const oudlers = hand.filter(isOudler).length
-  const highTrumps = realTrumps.filter(card => rankOf(card) >= 14).length
-  const kings = hand.filter(card => card.endsWith('-k')).length
-  const queens = hand.filter(card => card.endsWith('-q')).length
-  return realTrumps.length * 2
-    + oudlers * 5
-    + highTrumps * 2
-    + kings * 2
-    + queens
-}
-
 /**
  * Classic French point count for a tarot hand (the one taught in clubs):
  * trumps, oudlers (the Petit only counts when it is protected), honours,
@@ -75,29 +61,23 @@ export function handPoints(hand: CardId[]): number {
 const LADDER: Contract[] = ['prise', 'garde', 'garde_sans', 'garde_contre']
 
 /**
- * Points needed for each contract with 4 players (18 cards). A bit above the
- * club table (40 / 56 / 71 / 81): in simulations, prises under 50 points lost
- * most of the time against a defence that plays well.
+ * Points (counted before the dog) needed for each contract. Set from bot
+ * games where the first player took whatever his hand: below these counts the
+ * taker loses more than he wins against a defence of the same level. Higher
+ * than the club table (40 / 56 / 71 / 81 with 4 players), made for people.
  */
-const BASE_THRESHOLDS: Record<Contract, number> = {
-  prise: 49,
-  garde: 63,
-  garde_sans: 74,
-  garde_contre: 84
+const THRESHOLDS: Record<PlayerCount, Record<Contract, number>> = {
+  3: { prise: 75, garde: 84, garde_sans: 94, garde_contre: 104 },
+  4: { prise: 58, garde: 66, garde_sans: 76, garde_contre: 86 },
+  5: { prise: 37, garde: 47, garde_sans: 58, garde_contre: 66 }
 }
 
 function thresholdFor(contract: Contract, playerCount: PlayerCount): number {
-  // 3 players hold 24 cards, 5 players 15 cards and play with a partner.
-  const scale = playerCount === 3 ? 1.28 : playerCount === 5 ? 0.82 : 1
-  return BASE_THRESHOLDS[contract] * scale
+  return THRESHOLDS[playerCount][contract]
 }
 
-const OLD_THRESHOLDS: Array<{ contract: Contract, min: number }> = [
-  { contract: 'garde_contre', min: 38 },
-  { contract: 'garde_sans', min: 32 },
-  { contract: 'garde', min: 26 },
-  { contract: 'prise', min: 16 }
-]
+/** How many points a beginner adds to its count. */
+const FACILE_OPTIMISM = 4
 
 export function chooseBid(
   hand: CardId[],
@@ -106,24 +86,21 @@ export function chooseBid(
   minOvercall: Contract | null,
   rng: Rng
 ): Contract | 'passe' {
+  // A beginner counts its hand roughly and is a bit optimistic; a medium
+  // player sometimes misjudges a borderline hand; the hard bot counts exactly.
+  const noise = level === 'facile' ? (rng() - 0.5) * 16 + FACILE_OPTIMISM : level === 'moyen' ? (rng() - 0.5) * 6 : 0
+  const value = handPoints(hand) + noise
   let wanted: Contract | null = null
-  if (level === 'facile') {
-    const strength = evaluateHandStrength(hand) + Math.round((rng() - 0.5) * 8)
-    wanted = OLD_THRESHOLDS.find(row => strength >= row.min)?.contract ?? null
-  } else {
-    const noise = level === 'moyen' ? (rng() - 0.5) * 6 : 0
-    const value = handPoints(hand) + noise
-    for (const contract of [...LADDER].reverse()) {
-      if (value >= thresholdFor(contract, playerCount)) {
-        wanted = contract
-        break
-      }
+  for (const contract of [...LADDER].reverse()) {
+    if (value >= thresholdFor(contract, playerCount)) {
+      wanted = contract
+      break
     }
-    // Garde sans / contre without at least two oudlers is a gamble.
-    const oudlers = hand.filter(isOudler).length
-    if (level === 'difficile' && oudlers < 2 && wanted && BID_RANK[wanted] > BID_RANK.garde) {
-      wanted = 'garde'
-    }
+  }
+  // Garde sans / contre without at least two oudlers is a gamble.
+  const oudlers = hand.filter(isOudler).length
+  if (oudlers < 2 && wanted && BID_RANK[wanted] > BID_RANK.garde) {
+    wanted = 'garde'
   }
 
   if (!wanted) {

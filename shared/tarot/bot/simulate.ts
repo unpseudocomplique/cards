@@ -303,7 +303,8 @@ function playOut(world: World, trickStart: Entry[], seat: number, n: number, fir
 export function simulatePlay(
   k: Knowledge,
   rng: Rng,
-  baseline: (card: CardId) => number
+  baseline: (card: CardId) => number,
+  prior: (card: CardId) => number = () => 0
 ): CardId {
   const legal = k.legal
   const totals = new Map<CardId, number>(legal.map(card => [card, 0]))
@@ -337,7 +338,7 @@ export function simulatePlay(
   let bestScore = -Infinity
   for (const card of legal) {
     // The heuristic score breaks near-ties and carries what the roll-outs miss.
-    const score = totals.get(card)! / worlds + 0.35 * baseline(card)
+    const score = totals.get(card)! / worlds + 0.7 * baseline(card) + prior(card)
     if (score > bestScore) {
       best = card
       bestScore = score

@@ -133,7 +133,11 @@ function trickOdds(k: Knowledge, trick: Entry[]): { pOurs: number, value: number
   ))
   for (const s of later) {
     const ally = k.allyProb[s]!
-    value += ally * (pOurs > 0.6 ? 2.5 : 0.8) + (1 - ally) * 0.7
+    // Whoever sees his camp winning charges the trick with an honour: leading
+    // into a cut hands the other camp its points on top of the trick. On a
+    // trump trick only a player out of trumps can throw points.
+    const free = led === 'trumps' ? pVoid(k, s, 'trumps') : 1
+    value += ally * (pOurs > 0.6 ? 0.8 + 1.7 * free : 0.8) + (1 - ally) * (pOurs < 0.4 ? 0.7 + 1.3 * free : 0.7)
   }
   return { pOurs, value }
 }
@@ -189,8 +193,13 @@ function keepValue(k: Knowledge, card: CardId): number {
         pTrumpedLater = Math.max(pTrumpedLater, pVoid(k, s, suit) * (k.voids[s]!.trumps ? 0 : 1))
       }
     }
-    // Kept, it should win a later trick, unless someone trumps it.
-    return (1 - pTrumpedLater) * (pts + 2.5) - pTrumpedLater * pts
+    // Kept, it should win a later trick, unless someone trumps it. Waiting is
+    // a risk of its own: every round of the suit makes a cut more likely, which
+    // is why players cash their kings early.
+    const pCut = 1 - (1 - pTrumpedLater) * (handLeft > 3 ? 0.75 : 0.9)
+    // A card that will be cut is not lost for all that: it can still go on
+    // a trick my camp wins. Never a reason to give it to the other camp now.
+    return (1 - pCut) * (pts + 1.5) - pCut * pts * 0.3
   }
   if (pts >= 1.5) {
     return 0.3 * pts
@@ -208,7 +217,7 @@ function leadBonus(k: Knowledge, card: CardId): number {
   if (suit === 'trumps') {
     const myTrumps = k.hand.filter(isRealTrump).length
     if (k.attack) {
-      if (outside > 0 && myTrumps >= Math.max(3, outside * 0.8)) {
+      if (outside > 0 && myTrumps >= Math.max(3, outside * 0.6)) {
         // Draw the defence's trumps.
         bonus += isMaster(k, card) ? 2.5 : 1.2
         if (k.level === 'difficile' && k.unseen.has(PETIT) && rankOf(card) >= 15) {
@@ -220,18 +229,27 @@ function leadBonus(k: Knowledge, card: CardId): number {
         bonus -= 2
       }
     } else {
-      bonus -= 2
+      // Defence: leading trumps only helps the taker draw them.
+      bonus -= 3.5
     }
   } else if (suit) {
+    if (k.attack && outside > 0) {
+      const myTrumps = k.hand.filter(isRealTrump).length
+      const length = k.hand.filter(c => botSuit(c) === suit).length
+      if (length >= 5 && myTrumps >= Math.max(3, outside * 0.6)) {
+        // Long suit: draw the trumps first, it runs once nobody can cut it.
+        bonus -= 2
+      }
+    }
     if (k.calledKing && k.playerCount === 5 && k.seat === k.taker && k.allyProb.some((p, s) => s !== k.seat && p > 0 && p < 1)) {
       // 5 players: lead small in the called suit to find the partner.
       if (botSuit(k.calledKing) === suit && card !== k.calledKing && points(card) <= 0.5 && k.tricksPlayed < 5) {
         bonus += 2
       }
     }
-    if (k.level === 'difficile' && !k.attack && k.voids[k.taker]![suit] && !k.voids[k.taker]!.trumps && points(card) <= 0.5) {
-      // Make the taker spend trumps.
-      bonus += 0.8
+    if (!k.attack && k.voids[k.taker]![suit] && !k.voids[k.taker]!.trumps && points(card) <= 0.5) {
+      // Defence: play into the taker's void to make him spend trumps.
+      bonus += k.level === 'difficile' ? 0.8 : 0.6
     }
   }
   return bonus
@@ -251,8 +269,21 @@ function excuseScore(k: Knowledge): number {
   if (campWonAll && k.chelemAnnounced && k.attack) {
     return -50
   }
-  const { pOurs, value } = k.trick.length > 0 ? trickOdds(k, k.trick) : { pOurs: 0.5, value: 0 }
-  return (2 * pOurs - 1) * value - keepValue(k, 'excuse' as CardId) - (k.trick.length === 0 ? 0.5 : 0)
+  if (k.trick.length === 0) {
+    // Leading the Excuse hands the lead over: the next card decides the trick
+    // and the other camp charges it when it can.
+    let leadCost = 0.5
+    if (k.level !== 'facile') {
+      for (let s = 0; s < k.playerCount; s++) {
+        if (s !== k.seat) {
+          leadCost += (1 - k.allyProb[s]!) * 1.5
+        }
+      }
+    }
+    return -keepValue(k, 'excuse' as CardId) - leadCost
+  }
+  const { pOurs, value } = trickOdds(k, k.trick)
+  return (2 * pOurs - 1) * value - keepValue(k, 'excuse' as CardId)
 }
 
 export function scoreMove(k: Knowledge, card: CardId): number {
@@ -264,7 +295,20 @@ export function scoreMove(k: Knowledge, card: CardId): number {
   return (2 * pOurs - 1) * value - keepValue(k, card) + leadBonus(k, card)
 }
 
-const NOISE: Record<Knowledge['level'], number> = { facile: 2.5, moyen: 0.6, difficile: 0.05 }
+/**
+ * Table wisdom the simulated deals cannot see. Those roll-outs let every
+ * player see all hands, so leading trumps in defence looks better there than
+ * it is: in real play it only helps the taker draw trumps.
+ */
+export function strategyPrior(k: Knowledge, card: CardId): number {
+  if (k.trick.length === 0 && !k.attack && isRealTrump(card) && k.hand.length > 3
+    && k.hand.some(c => !isRealTrump(c) && !isExcuse(c))) {
+    return -5
+  }
+  return 0
+}
+
+const NOISE: Record<Knowledge['level'], number> = { facile: 1.2, moyen: 0.6, difficile: 0.05 }
 
 export function choosePlay(k: Knowledge, rng: Rng): CardId {
   const legal = k.legal
@@ -272,19 +316,15 @@ export function choosePlay(k: Knowledge, rng: Rng): CardId {
     return legal[0]!
   }
   if (k.level === 'difficile') {
-    return simulatePlay(k, rng, card => scoreMove(k, card))
+    return simulatePlay(k, rng, card => scoreMove(k, card), card => strategyPrior(k, card))
   }
-  if (k.level === 'facile' && rng() < 0.2) {
-    return legal[Math.floor(rng() * legal.length)]!
+  const ranked = legal
+    .map(card => ({ card, score: scoreMove(k, card) + (rng() - 0.5) * 2 * NOISE[k.level] }))
+    .sort((a, b) => b.score - a.score)
+  // A beginner does not play at random: now and then it takes a card that
+  // looked almost as good (it forgets what fell, misjudges who wins...).
+  if (k.level === 'facile' && ranked.length > 1 && ranked[0]!.score - ranked[1]!.score < 3 && rng() < 0.3) {
+    return ranked[1]!.card
   }
-  let best = legal[0]!
-  let bestScore = -Infinity
-  for (const card of legal) {
-    const score = scoreMove(k, card) + (rng() - 0.5) * 2 * NOISE[k.level]
-    if (score > bestScore) {
-      best = card
-      bestScore = score
-    }
-  }
-  return best
+  return ranked[0]!.card
 }
