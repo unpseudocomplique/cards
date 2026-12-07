@@ -328,6 +328,26 @@ describe('publicView secrecy', () => {
     expect(toPublicView({ ...playing, trick: [], pilesDefense: [king] }).partnerSeat).toBe(3)
     expect(toPublicView({ ...playing, phase: 'Scoring', trick: [] }).partnerSeat).toBe(3)
   })
+
+  it('offers no card to the leader until the taker calls a king (5 players, garde sans)', () => {
+    const base = createEmptyGame({
+      hostUserId: HOST,
+      playerCount: 5,
+      endMode: 'deals',
+      endValue: 1,
+      deckId: 'deck-test'
+    })
+    const hands = base.hands.map(() => [c('hearts-2'), c('spades-3'), c('trump-5')])
+    const waiting: GameState = {
+      ...base,
+      phase: 'ReadyToPlay',
+      bid: { seat: 2, contract: 'garde_sans' },
+      hands,
+      currentSeat: 1
+    }
+    expect(toPrivateView(waiting, 1).legalMoves).toEqual([])
+    expect(toPrivateView({ ...waiting, calledKing: c('clubs-k') }, 1).legalMoves.length).toBeGreaterThan(0)
+  })
 })
 
 describe('match end', () => {

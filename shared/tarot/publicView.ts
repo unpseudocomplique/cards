@@ -66,6 +66,11 @@ function computeLegalMoves(state: GameState, seat: number): CardId[] {
   if (state.currentSeat !== seat) {
     return []
   }
+  // 5 players: nobody plays before the taker calls a king (garde sans / contre
+  // go straight to ReadyToPlay), and the first trick's rules depend on it.
+  if (state.playerCount === 5 && state.bid && !state.calledKing) {
+    return []
+  }
   const hand = state.hands[seat]
   if (!hand || hand.length === 0) {
     return []

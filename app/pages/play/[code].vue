@@ -32,13 +32,21 @@ const {
   join
 } = useTarotGame(code)
 
-const { faceUrlFor, cardRatio } = useDeckFaceUrls(code)
+const { faceUrlFor, cardRatio, error: deckFacesError, refresh: refreshDeckFaces } = useDeckFaceUrls(code)
 
 /* Seating */
 const joined = shallowRef(false)
 const alreadySeated = computed(() => {
   const userId = user.value?.id
   return Boolean(userId && publicState.value?.seats.some(seat => seat.userId === userId))
+})
+
+// The deck faces are only served to seated players: a guest asks for them
+// before their join goes through (403), so ask again once they sit down.
+watch(alreadySeated, (seated) => {
+  if (seated && deckFacesError.value) {
+    void refreshDeckFaces()
+  }
 })
 
 watch([connected, publicState, privateState], () => {
