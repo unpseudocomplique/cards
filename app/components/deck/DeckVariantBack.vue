@@ -14,6 +14,23 @@ const imageUrl = computed(() => own.value?.imageUrl ?? deckBackUrl.value)
 const outdated = computed(() => backOutdatedFor(variant.value))
 const generating = computed(() => isGeneratingBack(props.variantId))
 
+/* A full-size PNG takes a while on a phone: without this the previous
+   variant's back stays on screen until the new one has downloaded. */
+const imageEl = useTemplateRef<HTMLImageElement>('image')
+const loadedUrl = shallowRef<string | null>(null)
+const imageLoading = computed(() => Boolean(imageUrl.value) && loadedUrl.value !== imageUrl.value)
+
+function markLoaded() {
+  loadedUrl.value = imageUrl.value
+}
+
+/* Already in cache (or loaded before hydration): no load event will come. */
+watch(imageEl, (el) => {
+  if (el?.complete) {
+    markLoaded()
+  }
+}, { flush: 'post' })
+
 const editing = shallowRef(false)
 const prompt = shallowRef('')
 const resetting = shallowRef(false)
@@ -43,14 +60,23 @@ async function reset() {
 <template>
   <div class="flex flex-col gap-4 rounded-xl p-4 ring ring-default sm:flex-row sm:items-start">
     <div class="relative w-20 shrink-0 self-center sm:self-start">
-      <img
+      <div
         v-if="imageUrl"
-        :src="imageUrl"
-        alt="Dos de la variante"
-        class="w-full rounded-[5%] object-cover shadow"
-        :class="generating || outdated ? 'opacity-50' : ''"
+        class="w-full overflow-hidden rounded-[5%] bg-elevated shadow"
+        :class="imageLoading ? 'animate-pulse' : ''"
         :style="{ aspectRatio: String(cardFormatRatio(format)) }"
       >
+        <img
+          :key="imageUrl"
+          ref="image"
+          :src="imageUrl"
+          alt="Dos de la variante"
+          class="size-full object-cover transition-opacity"
+          :class="imageLoading ? 'opacity-0' : generating || outdated ? 'opacity-50' : ''"
+          @load="markLoaded"
+          @error="markLoaded"
+        >
+      </div>
       <CardArt
         v-else
         :theme="theme"
@@ -59,7 +85,7 @@ async function reset() {
         class="shadow"
       />
       <div
-        v-if="generating"
+        v-if="generating || imageLoading"
         class="absolute inset-0 grid place-items-center"
       >
         <UIcon
