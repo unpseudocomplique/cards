@@ -103,6 +103,8 @@ export type DeckVariantCard = {
   rawImageUrl: string | null
   finalImageUrl: string | null
   errorMessage: string | null
+  /** Has its own generated face with the layers a retouch needs. */
+  canRetouch?: boolean
 }
 
 /** Print variant: the whole deck, except the cards listed in `cards`. */

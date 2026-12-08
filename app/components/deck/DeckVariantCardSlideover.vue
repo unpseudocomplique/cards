@@ -25,7 +25,8 @@ const {
   isGenerating,
   overrideCard,
   resetCard,
-  generateVariantCard
+  generateVariantCard,
+  editVariantCard
 } = useDeckVariants()
 
 const open = computed({
@@ -136,6 +137,50 @@ async function reset() {
     toast.add({ title: 'Carte synchronisée avec le deck', color: 'success', icon: 'i-lucide-link' })
   }
   resetting.value = false
+}
+
+/*
+ * Retouch: same rule as the server. The variant's own face, or the deck face
+ * while the variant shows the same person on it.
+ */
+const editDraft = shallowRef('')
+const editLayer = shallowRef<'character' | 'scene'>('character')
+const editing = shallowRef(false)
+const editLayerItems = [
+  { label: 'Personnage', value: 'character', icon: 'i-lucide-user-round' },
+  { label: 'Décor', value: 'scene', icon: 'i-lucide-image' }
+]
+const editable = computed(() => {
+  const deckCard = base.value
+  if (!deckCard || classic.value) {
+    return false
+  }
+  if (override.value?.canRetouch) {
+    return true
+  }
+  const deckFace = deckCard.status === 'ready' && Boolean(deckCard.rawImageUrl && deckCard.metadata.foregroundImageUrl)
+  return deckFace && (!override.value || override.value.sourcePersonId === deckCard.sourcePersonId)
+})
+
+watch(() => base.value?.id, () => {
+  editDraft.value = ''
+  editLayer.value = 'character'
+})
+
+async function applyEdit() {
+  const instruction = editDraft.value.trim()
+  if (!base.value || instruction.length < 3) {
+    return
+  }
+  editing.value = true
+  const result = await editVariantCard(props.variantId, base.value.id, { instruction, layer: editLayer.value })
+  editing.value = false
+  if (result.ok) {
+    editDraft.value = ''
+    toast.add({ title: 'Retouche appliquée', description: 'Seule la carte de cette variante change.', color: 'success', icon: 'i-lucide-check' })
+  } else {
+    toast.add({ title: 'Retouche impossible', description: result.message, color: 'error', icon: 'i-lucide-circle-alert' })
+  }
 }
 
 async function generate() {
@@ -383,6 +428,49 @@ async function generate() {
           </ULink>
         </p>
       </template>
+
+      <section
+        v-if="editable || editing"
+        class="space-y-3 rounded-lg border border-default p-3"
+      >
+        <div>
+          <h3 class="text-sm font-medium text-highlighted">
+            Retoucher la carte
+          </h3>
+          <p class="mt-0.5 text-xs text-muted">
+            {{ override?.canRetouch
+              ? 'Change un détail sans tout régénérer : le reste de l’image est conservé.'
+              : 'Part de la carte du deck ; seule la version de cette variante est modifiée.' }}
+          </p>
+        </div>
+        <UTabs
+          v-model="editLayer"
+          :items="editLayerItems"
+          :content="false"
+          size="xs"
+          class="w-full"
+        />
+        <UTextarea
+          v-model="editDraft"
+          :rows="2"
+          autoresize
+          :maxlength="600"
+          :disabled="busy"
+          :placeholder="editLayer === 'character' ? 'Ex. corps entier visible, fais-le sourire…' : 'Ex. ciel de nuit étoilé, ajoute une fontaine…'"
+          class="w-full"
+        />
+        <UButton
+          label="Appliquer la retouche"
+          icon="i-lucide-wand-sparkles"
+          color="neutral"
+          variant="subtle"
+          size="sm"
+          block
+          :loading="editing"
+          :disabled="editDraft.trim().length < 3 || busy"
+          @click="applyEdit"
+        />
+      </section>
     </template>
 
     <template

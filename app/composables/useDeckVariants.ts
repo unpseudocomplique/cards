@@ -217,6 +217,37 @@ export function useDeckVariants() {
     }
   }
 
+  /**
+   * Retouch a card in the variant. A card still showing the deck face becomes
+   * an override holding the retouched version; the deck card is untouched.
+   */
+  async function editVariantCard(
+    variantId: string,
+    cardId: string,
+    edit: { instruction: string, layer: 'character' | 'scene' }
+  ): Promise<{ ok: true } | { ok: false, message: string }> {
+    const key = generatingKey(variantId, cardId)
+
+    if (generating.value.includes(key)) {
+      return { ok: false, message: 'Une génération est déjà en cours sur cette carte' }
+    }
+
+    generating.value = [...generating.value, key]
+
+    try {
+      const updated = await $fetch<DeckVariantCard>(`/api/decks/${deckId.value}/variants/${variantId}/cards/${cardId}/edit`, {
+        method: 'POST',
+        body: edit
+      })
+      setOverride(variantId, updated)
+      return { ok: true }
+    } catch (err) {
+      return { ok: false, message: getApiErrorMessage(err, 'Retouche impossible.') }
+    } finally {
+      generating.value = generating.value.filter(entry => entry !== key)
+    }
+  }
+
   /** Generate, one after the other, the overridden cards that have no face yet. */
   async function generatePending(variantId: string) {
     const variant = findVariant(variantId)
@@ -263,6 +294,7 @@ export function useDeckVariants() {
     overrideCard,
     resetCard,
     generateVariantCard,
+    editVariantCard,
     generatePending
   }
 }

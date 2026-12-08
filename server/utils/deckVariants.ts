@@ -15,7 +15,9 @@ export function serializeVariantCard(card: VariantCardRow) {
     metadata: { format: card.metadata.format },
     rawImageUrl: card.rawImageUrl,
     finalImageUrl: card.finalImageUrl,
-    errorMessage: card.errorMessage
+    errorMessage: card.errorMessage,
+    /** The variant has its own generated face, with the layers a retouch needs. */
+    canRetouch: Boolean(card.status === 'ready' && card.rawImageUrl && card.metadata.foregroundImageUrl)
   }
 }
 
