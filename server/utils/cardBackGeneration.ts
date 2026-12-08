@@ -34,12 +34,7 @@ export async function generateCardBack(options: {
     try {
       const result = await generateCardImage({
         prompt: buildCardBackPrompt(settings, promptOverride),
-        aspectRatio: format.backAspectRatio,
-        providerOptions: {
-          google: {
-            responseModalities: ['TEXT', 'IMAGE']
-          }
-        }
+        aspectRatio: format.backAspectRatio
       })
 
       if (result.image?.uint8Array?.byteLength) {

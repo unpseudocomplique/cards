@@ -1,5 +1,6 @@
 import { and, eq } from 'drizzle-orm'
-import { buildCardForegroundPrompt, buildCardScenePrompt, getCardPromptLayers } from '~~/server/utils/cardPromptBuilder'
+import { previewCharacterPrompt } from '~~/server/utils/cardFaceGeneration'
+import { buildCardScenePrompt, getCardPromptLayers } from '~~/server/utils/cardPromptBuilder'
 import { requireOwnedDeck } from '~~/server/utils/deckAccess'
 import { db, deckCards, deckPersons } from '~~/server/utils/db'
 
@@ -40,6 +41,12 @@ export default defineEventHandler(async (event) => {
   return {
     layers: getCardPromptLayers(card.metadata, deck.settings, options),
     scene: buildCardScenePrompt(card.metadata, deck.settings, options),
-    character: buildCardForegroundPrompt(card.metadata, deck.settings, options)
+    character: await previewCharacterPrompt({
+      deckId: deck.id,
+      personId: card.sourcePersonId ?? null,
+      metadata: card.metadata,
+      settings: deck.settings,
+      promptOptions: options
+    })
   }
 })

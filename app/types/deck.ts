@@ -42,6 +42,8 @@ export type DeckCard = {
     format?: CardFormatId
     /** 'classic' when the face is the ready-made pip design (no AI). */
     design?: 'classic'
+    /** Character layer of the last generation (needed to retouch the card). */
+    foregroundImageUrl?: string
   }
   prompt: string | null
   rawImageUrl: string | null

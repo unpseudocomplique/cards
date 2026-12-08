@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { DeckStyleSettings } from '../../server/database/schema'
-import { buildCardForegroundPrompt, buildCardScenePrompt, getCardPromptLayers } from '../../server/utils/cardPromptBuilder'
+import { buildCardEditPrompt, buildCardForegroundPrompt, buildCardScenePrompt, buildPersonStyleReferencePrompt, getCardPromptLayers } from '../../server/utils/cardPromptBuilder'
 
 const settings: DeckStyleSettings = {
   allowPhotoReuse: true,
@@ -61,5 +61,67 @@ describe('prompt layers', () => {
 
     expect(prompt).toContain(cardPrompt)
     expect(prompt).toContain('People, pets and animals they mention belong to the separate character layer')
+  })
+})
+
+describe('character cutout', () => {
+  it('keeps the chroma-green recipe by default (older models)', () => {
+    const prompt = buildCardForegroundPrompt(kingOfHearts, settings)
+
+    expect(prompt).toContain('chroma-key green #00FF00')
+    expect(prompt).toContain('Never use bright or saturated green on the character')
+  })
+
+  it('asks for a transparent cutout without any green or solid background wording', () => {
+    const prompt = buildCardForegroundPrompt(kingOfHearts, settings, {}, { background: 'transparent' })
+
+    expect(prompt).toContain('Isolated on a transparent background')
+    expect(prompt).toContain('including vivid greens')
+    expect(prompt).not.toMatch(/#00FF00|chroma|solid background|checkerboard/i)
+    expect(prompt).toContain('empty transparent margin')
+  })
+
+  it('names every attached image in order: photos, style portrait, scene', () => {
+    const prompt = buildCardForegroundPrompt(kingOfHearts, settings, {}, {
+      background: 'transparent',
+      references: { photoCount: 3, styleReference: true, scene: true }
+    })
+
+    expect(prompt).toContain('Images 1 to 3: reference photos of the person')
+    expect(prompt).toContain('Image 4: this same person already illustrated for this deck')
+    expect(prompt).toContain('Image 5: the background scene this character will be composited onto')
+    expect(prompt).toContain('Do not draw the scene')
+  })
+
+  it('gives the exact theme colours to every layer', () => {
+    for (const prompt of [
+      buildCardForegroundPrompt(kingOfHearts, settings),
+      buildCardScenePrompt(kingOfHearts, settings)
+    ]) {
+      expect(prompt).toContain('frame #22304f')
+      expect(prompt).toContain('red ink #a3232d')
+    }
+  })
+})
+
+describe('person style reference and retouch', () => {
+  it('draws a neutral portrait in the deck style, without costume', () => {
+    const prompt = buildPersonStyleReferencePrompt(settings, 'transparent')
+
+    expect(prompt).toContain('aquarelle douce')
+    expect(prompt).toContain('no costume')
+    expect(prompt).toContain('transparent background')
+    expect(buildPersonStyleReferencePrompt(settings, 'chroma')).toContain('light grey background')
+  })
+
+  it('changes only what the retouch asks for', () => {
+    const character = buildCardEditPrompt(kingOfHearts, settings, 'character', 'fais-le sourire', { background: 'transparent', photoCount: 2 })
+    const scene = buildCardEditPrompt(kingOfHearts, settings, 'scene', 'ciel de nuit')
+
+    expect(character).toContain('Apply only this change: fais-le sourire')
+    expect(character).toContain('Images 2 to 3: reference photos')
+    expect(character).toContain('Isolated on a transparent background')
+    expect(scene).toContain('Apply only this change: ciel de nuit')
+    expect(scene).toContain('It stays a background without people')
   })
 })

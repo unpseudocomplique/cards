@@ -142,6 +142,14 @@ export const deckPersons = pgTable('deck_persons', {
   label: text('label').notNull(),
   /** Prompt layer applied to every card of this person (see cardPromptBuilder). */
   prompt: text('prompt'),
+  /**
+   * Illustrated portrait of the person in the deck style, attached to every
+   * card of this person so the face stays the same (see personStyleReference).
+   */
+  styleReferenceKey: text('style_reference_key'),
+  styleReferenceUrl: text('style_reference_url'),
+  /** Photos + style it was drawn from; a different hash means it is stale. */
+  styleReferenceHash: text('style_reference_hash'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull()
 }, table => [

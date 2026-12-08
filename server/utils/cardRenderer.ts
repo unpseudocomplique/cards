@@ -527,6 +527,63 @@ function distanceToTransparent(alpha: Float32Array, width: number, height: numbe
   return distance
 }
 
+/** Alpha below this (0-255) counts as empty, as Nano Banana 3 recommends. */
+const NATIVE_ALPHA_FLOOR = 16
+/** Share of fully empty pixels above which an image already is a cutout. */
+const NATIVE_TRANSPARENT_SHARE = 0.03
+
+/**
+ * True when the model returned a real cutout (RGBA PNG with an empty
+ * background, Nano Banana 3 `background: transparent`). Chroma-green images
+ * come back opaque, so they still go through removeChromaGreen.
+ */
+export async function hasTransparentBackground(source: Buffer) {
+  const metadata = await sharp(source).metadata()
+
+  if (!metadata.hasAlpha) {
+    return false
+  }
+
+  const { data } = await sharp(source)
+    .extractChannel('alpha')
+    .raw()
+    .toBuffer({ resolveWithObject: true })
+  let empty = 0
+
+  for (const value of data) {
+    if (value < NATIVE_ALPHA_FLOOR) {
+      empty += 1
+    }
+  }
+
+  return empty / Math.max(1, data.length) >= NATIVE_TRANSPARENT_SHARE
+}
+
+/** Native cutout: clear the near-empty alpha noise, keep every colour (green included). */
+export async function cleanTransparentCutout(source: Buffer) {
+  const { data, info } = await sharp(source)
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true })
+
+  for (let index = 3; index < data.length; index += 4) {
+    if ((data[index] ?? 0) < NATIVE_ALPHA_FLOOR) {
+      data[index] = 0
+    }
+  }
+
+  return sharp(data, { raw: { width: info.width, height: info.height, channels: 4 } })
+    .png()
+    .toBuffer()
+}
+
+/** Character layer as a cutout, whichever way the model delivered it. */
+export async function extractCharacterCutout(source: Buffer) {
+  return await hasTransparentBackground(source)
+    ? cleanTransparentCutout(source)
+    : removeChromaGreen(source)
+}
+
 export async function removeChromaGreen(source: Buffer) {
   const { data, info } = await sharp(source)
     .ensureAlpha()
@@ -820,7 +877,7 @@ export function placeForeground(
  */
 async function buildForegroundImage(source: Buffer, layout: CardLayout) {
   const { width, height } = layout
-  const cutout = await removeChromaGreen(source)
+  const cutout = await extractCharacterCutout(source)
   const contact = await detectEdgeContact(cutout)
   // Trimming fails on an empty cutout: keep the untrimmed image then.
   const trimmed = await sharp(cutout)

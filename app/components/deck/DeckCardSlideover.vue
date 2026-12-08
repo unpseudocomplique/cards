@@ -11,7 +11,7 @@ const props = defineProps<{
 const cardId = defineModel<string | null>('cardId', { required: true })
 
 const toast = useToast()
-const { findCard, personFor, persons, theme, format, isOutdated, isClassic, generateCard, assignCards, patchCard, deckId, deck, job } = useDeckWorkspace()
+const { findCard, personFor, persons, theme, format, isOutdated, isClassic, generateCard, editCard, assignCards, patchCard, deckId, deck, job } = useDeckWorkspace()
 
 const open = computed({
   get: () => Boolean(cardId.value),
@@ -139,6 +139,43 @@ watch(
   },
   { immediate: true }
 )
+
+/* Retouch: edit one layer of the current face instead of regenerating it. */
+const editDraft = shallowRef('')
+const editLayer = shallowRef<'character' | 'scene'>('character')
+const editing = shallowRef(false)
+const editLayerItems = [
+  { label: 'Personnage', value: 'character', icon: 'i-lucide-user-round' },
+  { label: 'Décor', value: 'scene', icon: 'i-lucide-image' }
+]
+const editable = computed(() => Boolean(
+  card.value?.status === 'ready'
+  && card.value.rawImageUrl
+  && card.value.metadata.foregroundImageUrl
+  && !classic.value
+))
+
+watch(() => card.value?.id, () => {
+  editDraft.value = ''
+  editLayer.value = 'character'
+})
+
+async function applyEdit() {
+  const target = card.value ? findCard(card.value.id) : null
+  const instruction = editDraft.value.trim()
+  if (!target || instruction.length < 3) {
+    return
+  }
+  editing.value = true
+  const result = await editCard(target, { instruction, layer: editLayer.value })
+  editing.value = false
+  if (result.ok) {
+    editDraft.value = ''
+    toast.add({ title: 'Retouche appliquée', color: 'success', icon: 'i-lucide-check' })
+  } else {
+    toast.add({ title: 'Retouche impossible', description: result.message, color: 'error', icon: 'i-lucide-circle-alert' })
+  }
+}
 
 async function generate() {
   if (!card.value) {
@@ -330,6 +367,47 @@ async function generate() {
             />
           </div>
         </UFormField>
+
+        <section
+          v-if="editable || editing"
+          class="space-y-3 rounded-lg border border-default p-3"
+        >
+          <div>
+            <h3 class="text-sm font-medium text-highlighted">
+              Retoucher la carte
+            </h3>
+            <p class="mt-0.5 text-xs text-muted">
+              Change un détail sans tout régénérer : le reste de l’image est conservé.
+            </p>
+          </div>
+          <UTabs
+            v-model="editLayer"
+            :items="editLayerItems"
+            :content="false"
+            size="xs"
+            class="w-full"
+          />
+          <UTextarea
+            v-model="editDraft"
+            :rows="2"
+            autoresize
+            :maxlength="600"
+            :disabled="busy"
+            :placeholder="editLayer === 'character' ? 'Ex. fais-le sourire, retire les lunettes, cape plus longue…' : 'Ex. ciel de nuit étoilé, ajoute une fontaine…'"
+            class="w-full"
+          />
+          <UButton
+            label="Appliquer la retouche"
+            icon="i-lucide-wand-sparkles"
+            color="neutral"
+            variant="subtle"
+            size="sm"
+            block
+            :loading="editing"
+            :disabled="editDraft.trim().length < 3 || busy || Boolean(job)"
+            @click="applyEdit"
+          />
+        </section>
 
         <section>
           <h3 class="text-sm font-medium text-highlighted">

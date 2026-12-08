@@ -189,8 +189,11 @@ function getSuitAccent(card: PromptCard, settings: DeckStyleSettings) {
 function getDeckArtDirection(settings: DeckStyleSettings) {
   const theme = getCardTheme(settings.colorTheme)
 
+  const { colors } = theme
+
   return [
     `Deck colour theme: ${theme.palette}. Stay strictly inside this palette, no off-palette saturated colours.`,
+    `Exact deck colours, to echo in costumes, props and decor accents: frame ${colors.frame}, ornament ${colors.hairline}, red ink ${colors.redInk}, dark ink ${colors.darkInk}, card stock ${colors.paper}.`,
     `Lighting: ${theme.lighting}.`
   ]
 }
@@ -308,11 +311,82 @@ export function buildCardBackPrompt(settings: DeckStyleSettings, cardBackPrompt?
   })
 }
 
-/** Image edit: likeness on pure chroma green for cutout. */
-export function buildCardForegroundPrompt(card: PromptCard, settings: DeckStyleSettings, options: CardPromptOptions = {}) {
+/**
+ * How the character layer is cut out:
+ * - transparent: the model returns an RGBA PNG (Nano Banana 3), any colour allowed;
+ * - chroma: older models paint the figure on #00FF00, keyed out by the renderer.
+ */
+export type ForegroundBackground = 'transparent' | 'chroma'
+
+/** Images attached after the character prompt, in this order. */
+export type ForegroundReferences = {
+  /** Reference photos of the person (always first). */
+  photoCount: number
+  /** Illustrated portrait of this person already drawn in the deck style. */
+  styleReference?: boolean
+  /** The scene the character will be composited onto (always last). */
+  scene?: boolean
+}
+
+export type ForegroundPromptOptions = {
+  background?: ForegroundBackground
+  references?: ForegroundReferences
+}
+
+function describeReferenceImages(references: ForegroundReferences) {
+  const lines: string[] = []
+  let position = 1
+
+  if (references.photoCount > 0) {
+    const last = position + references.photoCount - 1
+    lines.push(references.photoCount === 1
+      ? 'Image 1: reference photo of the person (source of truth for likeness).'
+      : `Images 1 to ${last}: reference photos of the person (source of truth for likeness).`)
+    position = last + 1
+  }
+
+  if (references.styleReference) {
+    lines.push(`Image ${position}: this same person already illustrated for this deck. Keep exactly the same face rendering, features, hair and painting technique so every card of the deck shows the same character; the costume and pose still follow this card.`)
+    position += 1
+  }
+
+  if (references.scene) {
+    lines.push(`Image ${position}: the background scene this character will be composited onto. Light the character to belong in it: same light direction, colour temperature, ambient bounce and contrast, with a subtle rim light matching the scene. Do not draw the scene, its ground or any of its elements.`)
+  }
+
+  return lines.length ? ['Attached images, in order:', ...lines].join('\n') : null
+}
+
+function getForegroundBackgroundConstraints(background: ForegroundBackground) {
+  if (background === 'transparent') {
+    return [
+      'Isolated on a transparent background: only the character (and any companion or prop it holds) is drawn, nothing behind it, no ground, no floor, no cast shadow, no scenery, no vignette.',
+      'Clean, fully opaque figure with crisp anti-aliased silhouette edges; hair and fur keep fine natural strands.',
+      'Any colour of the palette may be used on the character, including vivid greens.'
+    ]
+  }
+
+  return [
+    'Mandatory background: flat pure chroma-key green #00FF00 only, edge-to-edge, uniform, no texture, no scenery, no gradient, no green cast shadow.',
+    'Character fully opaque against that green. Hard clean silhouette edges. Absolutely no green halo, fringe, glow, outline, or green contamination on hair, skin, clothes, or props.',
+    'Never use bright or saturated green on the character (it would be keyed out): render any green of the palette as dark olive, bottle green or teal.'
+  ]
+}
+
+/** Image edit: likeness of the person, cut out (transparent or chroma green). */
+export function buildCardForegroundPrompt(
+  card: PromptCard,
+  settings: DeckStyleSettings,
+  options: CardPromptOptions = {},
+  foreground: ForegroundPromptOptions = {}
+) {
   const displayName = getCardDisplayName(card)
   const arcana = getTarotArcana(card.role, card.rank)
   const layers = getCardPromptLayers(card, settings, options)
+  const background = foreground.background ?? 'chroma'
+  const marginBand = background === 'transparent'
+    ? 'Keep an empty transparent margin along the left, right and top borders, at least 5% of the image width.'
+    : 'Keep a clear band of pure green along the left, right and top borders, at least 5% of the image width.'
 
   return buildStructuredPrompt({
     subject: arcana
@@ -330,7 +404,8 @@ export function buildCardForegroundPrompt(card: PromptCard, settings: DeckStyleS
       'Reference photos may also show companions, pets or objects. Include them only when a layer above asks for them on this card; otherwise leave them out.',
       arcana
         ? 'Character (with any companion a layer asks for) in the foreground only, minimal props, theatrical Marseille-tarot presence without clutter. This is a major arcana, not a suit card.'
-        : 'Character (with any companion a layer asks for) in the foreground only, costume and pose matching the card role, minimal props.'
+        : 'Character (with any companion a layer asks for) in the foreground only, costume and pose matching the card role, minimal props.',
+      foreground.references ? describeReferenceImages(foreground.references) : null
     ],
     style: [
       ...getDeckArtDirection(settings),
@@ -338,13 +413,87 @@ export function buildCardForegroundPrompt(card: PromptCard, settings: DeckStyleS
       'clean silhouette edges, studio cutout look, refined costume rendering'
     ],
     constraints: [
-      'Mandatory background: flat pure chroma-key green #00FF00 only, edge-to-edge, uniform, no texture, no scenery, no gradient, no green cast shadow.',
-      'Character fully opaque against that green. Hard clean silhouette edges. Absolutely no green halo, fringe, glow, outline, or green contamination on hair, skin, clothes, or props.',
-      'Never use bright or saturated green on the character (it would be keyed out): render any green of the palette as dark olive, bottle green or teal.',
+      ...getForegroundBackgroundConstraints(background),
       'Do not paint any card frame, border, number, letter, or suit pip.',
       'The figure may only be cropped by the bottom border (three-quarter framing); head, hands, cape, weapon, props and any horse or animal stay fully inside the left, right and top borders.',
-      'Keep a clear band of pure green along the left, right and top borders, at least 5% of the image width.',
+      marginBand,
       'If a horse or large animal would not fit entirely, show only its head and neck beside the character, still fully inside the image.'
+    ]
+  })
+}
+
+/**
+ * One illustrated portrait of a person per deck, generated once and attached
+ * to every card of that person so the face reads the same across the deck.
+ */
+export function buildPersonStyleReferencePrompt(settings: DeckStyleSettings, background: ForegroundBackground) {
+  return buildStructuredPrompt({
+    subject: 'Character reference portrait: turn the person from the reference photos into the illustrated character of this playing-card deck. Head and shoulders, facing three-quarter towards the viewer, calm neutral expression, simple plain clothing.',
+    context: [
+      settings.visualStyle?.trim() ? `Deck art direction: ${settings.visualStyle.trim()}` : null,
+      'Lock identity from all the photos: face shape, age, skin tone, eyes, nose, mouth, hair, beard, glasses and distinctive marks. Strong likeness is the only goal of this image.',
+      'This portrait is only a style anchor reused on every card: no costume, no crown, no props, no companions, no animals.'
+    ],
+    style: [
+      ...getDeckArtDirection(settings),
+      ...premiumIllustrationStyle,
+      'even soft studio light so the face reads clearly'
+    ],
+    constraints: [
+      ...(background === 'transparent'
+        ? ['Isolated on a transparent background, nothing behind the person.']
+        : ['Plain flat light grey background, no texture, no scenery.']),
+      'No text, no letters, no frame, no border.'
+    ]
+  })
+}
+
+export type CardEditLayer = 'character' | 'scene'
+
+/**
+ * Targeted retouch of one layer of an existing card: only the requested change,
+ * everything else stays identical (Nano Banana 3 keeps edits consistent).
+ */
+export function buildCardEditPrompt(
+  card: PromptCard,
+  settings: DeckStyleSettings,
+  layer: CardEditLayer,
+  instruction: string,
+  options: { background?: ForegroundBackground, photoCount?: number } = {}
+) {
+  const displayName = getCardDisplayName(card)
+  const background = options.background ?? 'chroma'
+
+  if (layer === 'scene') {
+    return buildStructuredPrompt({
+      subject: `Edit image 1, the background scene of the playing card ${displayName}. Apply only this change: ${instruction}`,
+      context: [
+        'Keep everything that the change does not mention exactly as it is: composition, framing, palette, light, painting technique and level of detail.',
+        'It stays a background without people, faces or animals in the foreground; the character is a separate layer.'
+      ],
+      style: getDeckArtDirection(settings),
+      constraints: [...sharedArtConstraints, 'Same aspect ratio and framing as image 1.']
+    })
+  }
+
+  const photoCount = options.photoCount ?? 0
+
+  return buildStructuredPrompt({
+    subject: `Edit image 1, the character layer of the playing card ${displayName}. Apply only this change: ${instruction}`,
+    context: [
+      'Keep everything that the change does not mention exactly as it is: identity and likeness, face, pose, costume, props, framing, scale, palette, light and painting technique.',
+      photoCount > 0
+        ? `Images 2${photoCount > 1 ? ` to ${photoCount + 1}` : ''}: reference photos of the person, only to keep the likeness; do not copy their background or clothing.`
+        : null,
+      background === 'transparent'
+        ? 'Any flat green or transparent area around the figure in image 1 is not part of the character.'
+        : null
+    ],
+    style: getDeckArtDirection(settings),
+    constraints: [
+      ...getForegroundBackgroundConstraints(background),
+      'Do not paint any card frame, border, number, letter, or suit pip.',
+      'Same aspect ratio, framing and figure size as image 1.'
     ]
   })
 }

@@ -137,6 +137,32 @@ function createWorkspace(deckId: Ref<string>) {
     }
   }
 
+  /**
+   * Retouch one layer of a generated card ("make him smile", "night sky").
+   * The card keeps its current face if the retouch fails.
+   */
+  async function editCard(
+    card: DeckCard,
+    edit: { instruction: string, layer: 'character' | 'scene' }
+  ): Promise<{ ok: true } | { ok: false, message: string }> {
+    markGenerating(card.id, true)
+    patchCard({ ...card, status: 'generating', errorMessage: null })
+
+    try {
+      const updated = await $fetch<DeckCard>(`/api/decks/${deckId.value}/cards/${card.id}/edit`, {
+        method: 'POST',
+        body: edit
+      })
+      patchCard(updated)
+      return { ok: true }
+    } catch (err) {
+      patchCard(card)
+      return { ok: false, message: getApiErrorMessage(err, 'Retouche impossible.') }
+    } finally {
+      markGenerating(card.id, false)
+    }
+  }
+
   async function generateCards(targets: DeckCard[]) {
     const queue = targets.filter(card => card.sourcePersonId || isClassic(card))
     const skipped = targets.length - queue.length
@@ -289,6 +315,7 @@ function createWorkspace(deckId: Ref<string>) {
     job: readonly(job),
     generatingIds: readonly(generatingIds),
     generateCard,
+    editCard,
     generateCards,
     stopGeneration,
     assignCards,
