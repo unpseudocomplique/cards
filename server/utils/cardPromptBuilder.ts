@@ -390,8 +390,8 @@ export function buildCardForegroundPrompt(
 
   return buildStructuredPrompt({
     subject: arcana
-      ? `Transform the person from the reference photos into an illustrated embodiment of ${displayName}, keep a clear likeness consistent with all references, three-quarter or full figure with a readable silhouette.`
-      : `Transform the person from the reference photos into an illustrated character for the playing card ${displayName}, keep a clear likeness consistent with all references, three-quarter or full figure with a readable silhouette.`,
+      ? `Transform the person from the reference photos into an illustrated embodiment of ${displayName}, keep a clear likeness consistent with all references, full figure from head to feet with a readable silhouette.`
+      : `Transform the person from the reference photos into an illustrated character for the playing card ${displayName}, keep a clear likeness consistent with all references, full figure from head to feet with a readable silhouette.`,
     context: [
       getArcanaContext(card),
       getExpressionDirection(card),
@@ -415,9 +415,10 @@ export function buildCardForegroundPrompt(
     constraints: [
       ...getForegroundBackgroundConstraints(background),
       'Do not paint any card frame, border, number, letter, or suit pip.',
-      'The figure may only be cropped by the bottom border (three-quarter framing); head, hands, cape, weapon, props and any horse or animal stay fully inside the left, right and top borders.',
+      'Full-length framing, never cropped by any border: head, hands, cape, weapon, props, legs and feet all stay inside the image; the feet rest just above the bottom edge.',
+      'The figure fills most of the image height so the face stays large and readable; pose it compactly (standing, seated or kneeling) rather than shrinking it.',
       marginBand,
-      'If a horse or large animal would not fit entirely, show only its head and neck beside the character, still fully inside the image.'
+      'A mounted character shows the whole horse down to its hooves, standing in a compact three-quarter view that fits the image; any other animal is likewise shown whole.'
     ]
   })
 }
